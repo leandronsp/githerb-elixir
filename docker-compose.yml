@@ -11,6 +11,9 @@ services:
       # Dialyzer's PLT takes minutes to build and never changes unless deps do.
       - mix_plts:/app/priv/plts
     working_dir: /app
+    # Fixed hostname so the BEAM node is always githerb@githerb and `make console`
+    # can attach without looking the container up.
+    hostname: githerb
     ports:
       - "2222:2222"
     stdin_open: true

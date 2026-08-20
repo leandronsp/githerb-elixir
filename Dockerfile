@@ -14,6 +14,6 @@ RUN mix local.hex --force && mix local.rebar --force
 WORKDIR /app
 
 FROM base AS dev
-# Source, deps and build artifacts come in through compose volumes; the
-# entrypoint fetches deps, sets up the DB and starts the server.
-CMD ["bash", "bin/dev-entrypoint.sh"]
+# Source and build artifacts come in through compose volumes. The daemon boots
+# with the app, named so `make console` can attach a remote shell.
+CMD ["elixir", "--sname", "githerb", "--cookie", "githerb", "-S", "mix", "run", "--no-halt"]

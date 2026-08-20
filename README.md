@@ -19,23 +19,34 @@ com a string `git-receive-pack '/repo.git'`. Para `clone` e `pull` a string é
 - `handle_msg/2` recebe o resto da caixa postal do processo, incluindo os
   `{port, {:data, _}}` e o `{port, {:exit_status, _}}` do git.
 
+A cláusula catch-all de `handle_msg/2` não é decorativa. O processo do canal roda
+com `trap_exit` ligado, então a `Port` do `git init` entrega um `{:EXIT, port,
+:normal}` na caixa postal. Sem ela o OTP trata o `function_clause` fechando a
+conexão em silêncio, e o cliente só vê `could not read from remote`.
+
+`App.SSHDaemon` é um GenServer que segura o ref do daemon e o derruba no shutdown,
+já que `:ssh.daemon/2` sobe o listener dentro da árvore da própria app `:ssh`.
+`App.Application` põe ele sob supervisão, então o servidor sobe junto com a app.
+
 O repositório é criado sob demanda no primeiro push, em `priv/repos/`. Isso é uma
 decisão nossa, não comportamento do git. O GitHub recusa push para repositório
 inexistente porque lá o repositório é um registro com dono e visibilidade antes de
 ser um diretório.
 
-## Setup local
+## Rodando
 
-As chaves SSH e os repositórios servidos vivem em `priv/` e ficam fora do git.
-Recrie assim:
+Tudo passa por docker. O Elixir do container é mais novo que o local e é ele que
+vale.
 
 ```bash
-mkdir -p priv/ssh priv/repos
-ssh-keygen -t ed25519 -f priv/ssh/ssh_host_ed25519_key -N '' -C githerb-host
-ssh-keygen -t ed25519 -f priv/ssh/client_key -N '' -C githerb-client
-cp priv/ssh/client_key.pub priv/ssh/authorized_keys
-chmod 600 priv/ssh/client_key
+make        # lista os targets
+make up     # gera as chaves se faltarem, builda e sobe o servidor
+make logs   # segue o log
+make down   # derruba
 ```
+
+`make up` chama `make setup` antes, que cria `priv/ssh` e `priv/repos` se ainda não
+existirem. As chaves e os repositórios servidos ficam fora do git.
 
 O `ssh_host_ed25519_key` é a identidade do servidor. O `client_key` é a sua, e o
 `authorized_keys` é o que autoriza ela a entrar. A app `:ssh` lê os dois
@@ -54,67 +65,51 @@ Host githerb
   UserKnownHostsFile /dev/null
 ```
 
-## Subindo o daemon
+Daí é `git push githerb:meu-repo.git main`.
 
-O Elixir do container é mais novo que o local e é ele que vale. Tudo roda por
-docker.
+## Console
 
-```bash
-docker compose run --rm --service-ports app iex -S mix
-```
+`make console` abre um `iex` remoto no nó que está servindo, sem subir um segundo
+BEAM. O container tem hostname fixo, então o nó é sempre `githerb@githerb`.
 
-No prompt do `iex`:
-
-```elixir
-:ssh.daemon(2222,
-  system_dir: ~c"priv/ssh",
-  user_dir: ~c"priv/ssh",
-  ssh_cli: {App.SSHChannel, []},
-  auth_methods: ~c"publickey"
-)
-```
-
-Depois de editar `lib/ssh_channel.ex`, `recompile()` no mesmo prompt. Sem isso o
-daemon continua servindo o módulo velho, e o sintoma é o cliente reclamando de
-`bad line length character`.
+Para trabalhar interativamente em vez de detached, `make iex` sobe um `iex -S mix`
+com a porta publicada. Os dois disputam a 2222, então use um ou outro.
 
 ## Smoke tests
 
-Os três passos abaixo cobrem o caminho inteiro, do handshake ao packfile. Assumem
-o bloco `Host githerb` do `~/.ssh/config`.
-
-**1. O canal recebe o exec.** Prova SSH, autenticação por chave e o parse do
-comando, sem git nenhum no meio.
+Com o servidor no ar, `make smoke` roda os três em sequência. Eles cobrem o caminho
+inteiro, do handshake ao packfile, nos dois sentidos.
 
 ```bash
-ssh githerb "git-upload-pack 'qualquer.git'"
+make smoke-push    # cria o repositorio bare e grava o commit
+make smoke-clone   # traz o commit de volta pelo git-upload-pack
+make smoke-pull    # segundo push e pull incremental no clone
+make repos         # lista o que esta servido e o ultimo commit de cada
+make clean         # apaga os repositorios servidos e o scratch
 ```
 
-**2. Um push cria o repositório e grava o commit.**
+O `smoke-pull` não é redundante com o clone. Clone é o caso trivial, o cliente não
+tem nada e recebe tudo. Pull exerce a negociação `have`/`want`, onde o servidor
+precisa calcular o delta contra o que o cliente já tem.
 
-```bash
-cd /tmp && rm -rf t && mkdir t && cd t
-git init -q && echo oi > a.txt && git add a.txt && git commit -qm first
-git push githerb:novo.git main
-```
-
-Confira no disco, do lado do servidor:
-
-```bash
-ls priv/repos/novo.git/refs/heads/
-git --git-dir=priv/repos/novo.git log --oneline
-```
-
-**3. O clone traz de volta.** Fecha o outro lado do protocolo, o
-`git-upload-pack`.
-
-```bash
-cd /tmp && rm -rf c && git clone githerb:novo.git c && cat c/a.txt
-```
+O `smoke-push` apaga o repositório de teste por dentro do container, com
+`docker compose exec`, e não pelo host. Apagando pelo host o `File.dir?` do
+servidor ainda enxerga o diretório por um instante, pula o `git init` e o
+`receive-pack` morre com `does not appear to be a git repository`.
 
 ## Estado
 
-O daemon é levantado à mão pelo `iex` e ainda não tem árvore de supervisão. Não há
-autorização por repositório, qualquer chave em `authorized_keys` empurra para
-qualquer nome. O GenServer por repositório, que vai enfileirar pushes concorrentes
-em vez de deixar o git recusar no lock, ainda não existe.
+O `HEAD` dos repositórios criados aponta para `refs/heads/master`, porque é o
+default do `git init --bare`, enquanto o cliente empurra `main`. Com uma branch só
+o `git clone` acerta sozinho, com duas ele não tem como.
+
+O `:eof` que o cliente manda pelo SSH é ignorado, e não existe meia-abertura em
+`Port` do Erlang: não dá para fechar só o stdin do git sem fechar a porta inteira.
+Push e clone não dependem disso porque o protocolo fecha no flush packet, mas um
+`ssh githerb "git-upload-pack 'x.git'" < /dev/null` pendura.
+
+Não há autorização por repositório, qualquer chave em `authorized_keys` empurra
+para qualquer nome.
+
+O GenServer por repositório, que vai enfileirar pushes concorrentes em vez de
+deixar o git recusar no lock, ainda não existe.

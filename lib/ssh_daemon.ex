@@ -1,0 +1,31 @@
+defmodule App.SSHDaemon do
+  @moduledoc """
+  Owns the OTP SSH daemon. `:ssh.daemon/2` starts the listener inside the `:ssh`
+  application's own supervision tree, so this process exists to tie its lifetime
+  to ours: it holds the daemon ref and stops it on shutdown.
+  """
+
+  use GenServer
+
+  @port 2222
+
+  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+  @impl true
+  def init(opts) do
+    Process.flag(:trap_exit, true)
+
+    {:ok, ref} =
+      :ssh.daemon(Keyword.get(opts, :port, @port),
+        system_dir: ~c"priv/ssh",
+        user_dir: ~c"priv/ssh",
+        ssh_cli: {App.SSHChannel, []},
+        auth_methods: ~c"publickey"
+      )
+
+    {:ok, ref}
+  end
+
+  @impl true
+  def terminate(_reason, ref), do: :ssh.stop_daemon(ref)
+end
