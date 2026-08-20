@@ -1,0 +1,19 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev 
+    volumes:
+      - .:/app
+      - mix_deps:/app/deps
+      - mix_build:/app/_build
+      # Dialyzer's PLT takes minutes to build and never changes unless deps do.
+      - mix_plts:/app/priv/plts
+    working_dir: /app
+    stdin_open: true
+    tty: true
+volumes:
+  mix_deps:
+  mix_build:
+  mix_plts:
