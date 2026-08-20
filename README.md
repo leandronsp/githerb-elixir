@@ -24,6 +24,14 @@ com `trap_exit` ligado, então a `Port` do `git init` entrega um `{:EXIT, port,
 :normal}` na caixa postal. Sem ela o OTP trata o `function_clause` fechando a
 conexão em silêncio, e o cliente só vê `could not read from remote`.
 
+`App.GitCommand` traduz a linha do `exec` e é a única coisa que decide o que roda.
+São três serviços e nada mais, `git-upload-pack`, `git-receive-pack` e
+`git-upload-archive`, o que faz da tabela dele uma allowlist. Antes dela qualquer
+token virava subcomando do git, e `ssh githerb "gc 'x.git'"` chegava no `git gc`.
+O parse cobre as formas que a doc do protocolo permite: nome de comando com traço
+ou com espaço, path absoluto, relativo, com til, e sq-quoted com aspa embutida
+escapada como `'\''`. `test/git_command_test.exs` fixa todas.
+
 `App.SSHDaemon` é um GenServer que segura o ref do daemon e o derruba no shutdown,
 já que `:ssh.daemon/2` sobe o listener dentro da árvore da própria app `:ssh`.
 `App.Application` põe ele sob supervisão, então o servidor sobe junto com a app.
@@ -75,6 +83,11 @@ BEAM. O container tem hostname fixo, então o nó é sempre `githerb@githerb`.
 
 Para trabalhar interativamente em vez de detached, `make iex` sobe um `iex -S mix`
 com a porta publicada. Os dois disputam a 2222, então use um ou outro.
+
+## Testes
+
+`make test` roda a suite do parse, que é onde mora a tradução do `exec`. Ela não
+precisa de servidor no ar.
 
 ## Smoke tests
 

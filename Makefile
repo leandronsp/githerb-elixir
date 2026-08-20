@@ -8,7 +8,7 @@ KEY   = $(CURDIR)/priv/ssh/client_key
 SSH   = ssh -i $(KEY) -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 TMP   = /tmp/githerb-smoke
 
-.PHONY: help setup up down restart logs ps console iex test compile format repos clean smoke smoke-push smoke-clone smoke-pull
+.PHONY: help setup up down restart wait logs ps console iex test compile format repos clean smoke smoke-push smoke-clone smoke-pull
 
 help: ## Lista os targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -21,14 +21,20 @@ setup: ## Gera as chaves SSH e os diretorios em priv (idempotente)
 	@chmod 600 priv/ssh/client_key
 	@echo "priv/ssh pronto"
 
-up: setup ## Sobe o servidor em background
+up: setup ## Sobe o servidor em background e espera ele responder
 	$(DC) up -d --build
+	@$(MAKE) --no-print-directory wait
 
 down: ## Derruba o servidor
 	$(DC) down --remove-orphans
 
 restart: ## Reinicia o servidor para recarregar o codigo
 	$(DC) restart app
+	@$(MAKE) --no-print-directory wait
+
+wait: ## Espera o daemon responder o handshake SSH
+	@until ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p $(PORT) probe@localhost true 2>&1 | grep -q 'Permission denied'; do sleep 1; done
+	@echo "daemon respondendo na $(PORT)"
 
 logs: ## Segue o log do servidor
 	$(DC) logs -f app
