@@ -32,6 +32,16 @@ O parse cobre as formas que a doc do protocolo permite: nome de comando com tra�
 ou com espaço, path absoluto, relativo, com til, e sq-quoted com aspa embutida
 escapada como `'\''`. `test/git_command_test.exs` fixa todas.
 
+`App.Repo` é um processo por repositório, criado sob demanda e registrado num
+`Registry`. Ele não executa git, dá senha. Quem executa é o canal, que já é dono
+da `Port` e não pode delegar isso sem fazer cada byte do packfile saltar um
+processo a mais. Só `receive-pack` pede senha: `upload-pack` é leitura, e o git
+aceita clone concorrente com push sem problema, então pedir senha nos dois criaria
+um gargalo que o git não tem.
+
+A senha é monitorada. Um canal que morre no meio do push libera o repositório
+sozinho, senão o `release` nunca chegaria e a fila travava para sempre.
+
 `App.SSHDaemon` é um GenServer que segura o ref do daemon e o derruba no shutdown,
 já que `:ssh.daemon/2` sobe o listener dentro da árvore da própria app `:ssh`.
 `App.Application` põe ele sob supervisão, então o servidor sobe junto com a app.
@@ -121,5 +131,6 @@ Push e clone não dependem disso porque o protocolo fecha no flush packet, mas u
 Não há autorização por repositório, qualquer chave em `authorized_keys` empurra
 para qualquer nome.
 
-O GenServer por repositório, que vai enfileirar pushes concorrentes em vez de
-deixar o git recusar no lock, ainda não existe.
+A fila do repositório espera para sempre, sem timeout. Um push que chegue atrás
+de outro fica pendurado até a vez dele, e é isso que a gente quer ver por
+enquanto. Um servidor de verdade recusaria depois de um tempo.

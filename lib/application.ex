@@ -5,6 +5,12 @@ defmodule App.Application do
 
   @impl true
   def start(_type, _args) do
-    Supervisor.start_link([App.SSHDaemon], strategy: :one_for_one, name: App.Supervisor)
+    children = [
+      {Registry, keys: :unique, name: App.RepoRegistry},
+      {DynamicSupervisor, name: App.RepoSupervisor, strategy: :one_for_one},
+      App.SSHDaemon
+    ]
+
+    Supervisor.start_link(children, strategy: :one_for_one, name: App.Supervisor)
   end
 end
