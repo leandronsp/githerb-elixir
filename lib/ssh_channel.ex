@@ -39,7 +39,7 @@ defmodule App.SSHChannel do
   defp run_git(command) do
     [service, path] = String.split(command, " ", parts: 2)
     repo = Path.join(@root, path |> String.trim("'") |> Path.basename())
-    File.dir?(repo) || System.cmd("git", ["init", "--bare", repo])
+    File.dir?(repo) || System.cmd("git", ["init", "--bare", "-b", "main", repo])
     args = [String.replace_prefix(service, "git-", ""), repo]
     Port.open({:spawn_executable, System.find_executable("git")}, [:binary, :exit_status, args: args])
   end

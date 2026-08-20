@@ -39,10 +39,11 @@ Tudo passa por docker. O Elixir do container é mais novo que o local e é ele q
 vale.
 
 ```bash
-make        # lista os targets
-make up     # gera as chaves se faltarem, builda e sobe o servidor
-make logs   # segue o log
-make down   # derruba
+make          # lista os targets
+make up       # gera as chaves se faltarem, builda e sobe o servidor
+make logs     # segue o log
+make restart  # recarrega o codigo depois de editar lib/
+make down     # derruba
 ```
 
 `make up` chama `make setup` antes, que cria `priv/ssh` e `priv/repos` se ainda não
@@ -98,10 +99,6 @@ servidor ainda enxerga o diretório por um instante, pula o `git init` e o
 `receive-pack` morre com `does not appear to be a git repository`.
 
 ## Estado
-
-O `HEAD` dos repositórios criados aponta para `refs/heads/master`, porque é o
-default do `git init --bare`, enquanto o cliente empurra `main`. Com uma branch só
-o `git clone` acerta sozinho, com duas ele não tem como.
 
 O `:eof` que o cliente manda pelo SSH é ignorado, e não existe meia-abertura em
 `Port` do Erlang: não dá para fechar só o stdin do git sem fechar a porta inteira.
