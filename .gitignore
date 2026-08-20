@@ -22,3 +22,7 @@ erl_crash.dump
 # Ignore package tarball (built via "mix hex.build").
 app-*.tar
 
+
+# SSH host/client keys and the served repos are local dev state.
+/priv/ssh/
+/priv/repos/

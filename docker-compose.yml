@@ -11,6 +11,8 @@ services:
       # Dialyzer's PLT takes minutes to build and never changes unless deps do.
       - mix_plts:/app/priv/plts
     working_dir: /app
+    ports:
+      - "2222:2222"
     stdin_open: true
     tty: true
 volumes:
