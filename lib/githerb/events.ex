@@ -12,10 +12,10 @@ defmodule Githerb.Events do
 
   @typedoc "The queue lifecycle of a repository, plus what the channel finished."
   @type event ::
-          {:queued, Githerb.Lock.repo(), non_neg_integer()}
-          | {:granted, Githerb.Lock.repo()}
-          | {:released, Githerb.Lock.repo()}
-          | {:finished, Githerb.Lock.repo(), String.t(), non_neg_integer()}
+          {:queued, Githerb.Git.Lock.repo(), non_neg_integer()}
+          | {:granted, Githerb.Git.Lock.repo()}
+          | {:released, Githerb.Git.Lock.repo()}
+          | {:finished, Githerb.Git.Lock.repo(), String.t(), non_neg_integer()}
 
   @type topic :: atom()
 

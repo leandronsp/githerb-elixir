@@ -10,9 +10,10 @@ defmodule Githerb.Application do
       Githerb.Repo,
       {DNSCluster, query: Application.get_env(:githerb, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Githerb.PubSub},
-      {Registry, keys: :unique, name: Githerb.LockRegistry},
-      {DynamicSupervisor, name: Githerb.LockSupervisor, strategy: :one_for_one},
-      Githerb.SSHDaemon,
+      {Registry, keys: :unique, name: Githerb.Git.LockRegistry},
+      {Registry, keys: :unique, name: Githerb.SSH.IdentityRegistry},
+      {DynamicSupervisor, name: Githerb.Git.LockSupervisor, strategy: :one_for_one},
+      Githerb.SSH.Daemon,
       GitherbWeb.Endpoint
     ]
 

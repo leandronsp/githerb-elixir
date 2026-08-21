@@ -1,10 +1,11 @@
-defmodule Githerb.SSHChannel do
+defmodule Githerb.SSH.Channel do
   @moduledoc """
   One process per SSH channel. Transport only.
 
-  It parses nothing and decides nothing: `Githerb.GitCommand` says what the client
-  asked for, `Githerb.Lock` says when it may run, and this process owns the `Port`
-  and moves bytes between it and the channel.
+  It parses nothing and decides nothing: `Githerb.Git.Command` says what the
+  client asked for, `Githerb.SSH.Identity` says who is asking,
+  `Githerb.Repositories` says whether that is allowed, and this process owns the
+  `Port` and moves bytes.
 
   The catch-all `handle_msg/2` clause is load bearing. The channel runs with
   `trap_exit` on, so every `Port` it opens delivers an `{:EXIT, port, :normal}`
@@ -15,14 +16,26 @@ defmodule Githerb.SSHChannel do
   @behaviour :ssh_server_channel
 
   alias Githerb.Events
-  alias Githerb.GitCommand
+  alias Githerb.Git.Command
+  alias Githerb.Git.Lock
+  alias Githerb.Repositories
+  alias Githerb.SSH.Identity
+
+  @refusals %{
+    malformed: "that is not a git command",
+    unknown_service: "only git fetch and push are served here",
+    invalid_path: "a repository is owner/name, as in git@host:you/site.git",
+    unauthenticated: "this key is not registered with any githerb account",
+    not_found: "no such repository",
+    forbidden: "you do not have access to that repository"
+  }
 
   @typep state :: %{
            channel: :ssh.channel_id() | nil,
            connection: :ssh.connection_ref() | nil,
            port: port() | nil,
-           guard: Githerb.Lock.repo() | nil,
-           repo: Githerb.Lock.repo() | nil,
+           guard: Path.t() | nil,
+           repo: Path.t() | nil,
            service: String.t() | nil
          }
 
@@ -55,8 +68,8 @@ defmodule Githerb.SSHChannel do
   def handle_ssh_msg({:ssh_cm, connection, {:exec, channel, want_reply, command}}, state) do
     _ = :ssh_connection.reply_request(connection, want_reply, :success, channel)
 
-    case GitCommand.parse(to_string(command)) do
-      {:ok, %GitCommand{service: service, mode: mode, repo: repo}} ->
+    case resolve(connection, to_string(command)) do
+      {:ok, service, mode, repo} ->
         {:ok,
          %{
            state
@@ -81,41 +94,42 @@ defmodule Githerb.SSHChannel do
   @impl true
   def terminate(_reason, _state), do: :ok
 
-  @spec guard(GitCommand.mode(), Githerb.Lock.repo()) :: Githerb.Lock.repo() | nil
+  @spec resolve(:ssh.connection_ref(), String.t()) ::
+          {:ok, String.t(), Command.mode(), Path.t()}
+          | {:error, Command.reason() | :unauthenticated | Repositories.reason()}
+  defp resolve(connection, line) do
+    with {:ok, command} <- Command.parse(line),
+         {:ok, user} <- Identity.fetch(connection),
+         {:ok, path} <- Repositories.authorize(user, command.owner, command.name, command.mode) do
+      {:ok, command.service, command.mode, path}
+    end
+  end
+
+  @spec guard(Command.mode(), Path.t()) :: Path.t() | nil
   defp guard(:write, repo) do
-    :ok = Githerb.Lock.acquire(repo)
+    :ok = Lock.acquire(repo)
     repo
   end
 
   defp guard(:read, _repo), do: nil
 
-  @spec release(Githerb.Lock.repo() | nil) :: :ok
+  @spec release(Path.t() | nil) :: :ok
   defp release(nil), do: :ok
-  defp release(repo), do: Githerb.Lock.release(repo)
+  defp release(repo), do: Lock.release(repo)
 
-  @spec run_git(String.t(), Githerb.Lock.repo()) :: port()
+  @spec run_git(String.t(), Path.t()) :: port()
   defp run_git(service, repo) do
-    :ok = ensure_bare(repo)
-
     Port.open(
       {:spawn_executable, System.find_executable("git")},
       [:binary, :exit_status, args: [service, repo]]
     )
   end
 
-  @spec ensure_bare(Githerb.Lock.repo()) :: :ok
-  defp ensure_bare(repo), do: if(File.dir?(repo), do: :ok, else: init_bare(repo))
-
-  @spec init_bare(Githerb.Lock.repo()) :: :ok
-  defp init_bare(repo) do
-    {_output, 0} = System.cmd("git", ["init", "--bare", "-b", "main", repo])
-    :ok
-  end
-
-  @spec deny(:ssh.connection_ref(), :ssh.channel_id(), GitCommand.reason(), state()) ::
+  @spec deny(:ssh.connection_ref(), :ssh.channel_id(), atom(), state()) ::
           {:stop, :ssh.channel_id(), state()}
   defp deny(connection, channel, reason, state) do
-    _ = :ssh_connection.send(connection, channel, 1, "githerb: #{reason}\n")
+    message = Map.get(@refusals, reason, to_string(reason))
+    _ = :ssh_connection.send(connection, channel, 1, "githerb: #{message}\n")
     _ = :ssh_connection.exit_status(connection, channel, 128)
     {:stop, channel, state}
   end

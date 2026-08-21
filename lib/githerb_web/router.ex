@@ -52,6 +52,9 @@ defmodule GitherbWeb.Router do
 
     live_session :require_authenticated_user,
       on_mount: [{GitherbWeb.UserAuth, :require_authenticated}] do
+      live "/repositories", RepositoryLive.Index, :index
+      live "/repositories/:name", RepositoryLive.Show, :show
+      live "/settings/keys", KeyLive.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end

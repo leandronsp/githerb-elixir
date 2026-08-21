@@ -1,8 +1,8 @@
-defmodule Githerb.LockTest do
+defmodule Githerb.Git.LockTest do
   use ExUnit.Case, async: true
 
   alias Githerb.Events
-  alias Githerb.Lock
+  alias Githerb.Git.Lock
 
   setup do
     {:ok, repo: "priv/repos/test-#{System.unique_integer([:positive])}.git"}

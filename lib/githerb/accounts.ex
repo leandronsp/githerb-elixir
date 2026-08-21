@@ -311,6 +311,10 @@ defmodule Githerb.Accounts do
     |> Repo.all()
   end
 
+  @doc "A blank or filled changeset for the key form."
+  @spec change_ssh_key(SSHKey.t(), map()) :: Ecto.Changeset.t()
+  def change_ssh_key(%SSHKey{} = key, attrs \\ %{}), do: SSHKey.changeset(key, attrs)
+
   @doc "Registers a public key for the scope's user."
   @spec add_ssh_key(Scope.t(), map()) :: {:ok, SSHKey.t()} | {:error, Ecto.Changeset.t()}
   def add_ssh_key(%Scope{user: user}, attrs) do

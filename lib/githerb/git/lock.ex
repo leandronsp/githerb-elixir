@@ -1,4 +1,4 @@
-defmodule Githerb.Lock do
+defmodule Githerb.Git.Lock do
   @moduledoc """
   One process per repository, started on demand.
 
@@ -32,15 +32,15 @@ defmodule Githerb.Lock do
   @spec acquire(repo()) :: :ok
   def acquire(repo) do
     # Already started is the common case and carries no information we act on.
-    _ = DynamicSupervisor.start_child(Githerb.LockSupervisor, {__MODULE__, repo})
+    _ = DynamicSupervisor.start_child(Githerb.Git.LockSupervisor, {__MODULE__, repo})
     GenServer.call(via(repo), :acquire, :infinity)
   end
 
   @spec release(repo()) :: :ok
   def release(repo), do: GenServer.cast(via(repo), :release)
 
-  @spec via(repo()) :: {:via, Registry, {Githerb.LockRegistry, repo()}}
-  defp via(repo), do: {:via, Registry, {Githerb.LockRegistry, repo}}
+  @spec via(repo()) :: {:via, Registry, {Githerb.Git.LockRegistry, repo()}}
+  defp via(repo), do: {:via, Registry, {Githerb.Git.LockRegistry, repo}}
 
   @impl true
   def init(repo), do: {:ok, %{repo: repo, holder: nil, waiting: :queue.new()}}

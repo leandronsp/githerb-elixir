@@ -44,6 +44,12 @@ defmodule GitherbWeb.Layouts do
           {@current_scope.user.email}
         </li>
         <li>
+          <.link navigate={~p"/repositories"}>Repositories</.link>
+        </li>
+        <li>
+          <.link navigate={~p"/settings/keys"}>SSH keys</.link>
+        </li>
+        <li>
           <.link href={~p"/users/settings"}>Settings</.link>
         </li>
         <li>
