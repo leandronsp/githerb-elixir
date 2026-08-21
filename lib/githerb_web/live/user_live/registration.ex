@@ -24,13 +24,22 @@ defmodule GitherbWeb.UserLive.Registration do
 
         <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
           <.input
-            field={@form[:email]}
-            type="email"
-            label="Email"
+            field={@form[:login]}
+            type="text"
+            label="Username"
             autocomplete="username"
             spellcheck="false"
             required
             phx-mounted={JS.focus()}
+          />
+
+          <.input
+            field={@form[:email]}
+            type="email"
+            label="Email"
+            autocomplete="email"
+            spellcheck="false"
+            required
           />
 
           <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">

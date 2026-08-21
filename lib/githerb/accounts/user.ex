@@ -6,6 +6,7 @@ defmodule Githerb.Accounts.User do
 
   schema "users" do
     field :email, :string
+    field :login, :string
     field :password, :string, virtual: true, redact: true
     field :hashed_password, :string, redact: true
     field :confirmed_at, :utc_datetime
@@ -29,6 +30,29 @@ defmodule Githerb.Accounts.User do
     user
     |> cast(attrs, [:email])
     |> validate_email(opts)
+  end
+
+  # Anything a URL path, a directory name and a shell all agree on. GitHub's
+  # rules, which are strict for the same reasons.
+  @login_format ~r/\A[a-z0-9]+(-[a-z0-9]+)*\z/
+
+  # Names the router already owns, or will.
+  @reserved ~w(admin api assets dev new settings sign-in sign-up static users)
+
+  @doc "A changeset for the handle that appears in URLs and in the repository path."
+  @spec login_changeset(t() | Ecto.Changeset.t(), map()) :: Ecto.Changeset.t()
+  def login_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:login])
+    |> update_change(:login, &String.downcase/1)
+    |> validate_required([:login])
+    |> validate_length(:login, min: 2, max: 39)
+    |> validate_format(:login, @login_format,
+      message: "may use letters, digits and single dashes between them"
+    )
+    |> validate_exclusion(:login, @reserved, message: "is reserved")
+    |> unsafe_validate_unique(:login, Githerb.Repo)
+    |> unique_constraint(:login)
   end
 
   defp validate_email(changeset, opts) do

@@ -81,6 +81,7 @@ defmodule Githerb.Accounts do
   def register_user(attrs) do
     %User{}
     |> User.email_changeset(attrs)
+    |> User.login_changeset(attrs)
     |> Repo.insert()
   end
 
