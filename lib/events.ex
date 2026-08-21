@@ -12,10 +12,10 @@ defmodule App.Events do
 
   @typedoc "The queue lifecycle of a repository, plus what the channel finished."
   @type event ::
-          {:queued, App.Repo.name(), non_neg_integer()}
-          | {:granted, App.Repo.name()}
-          | {:released, App.Repo.name()}
-          | {:finished, App.Repo.name(), String.t(), non_neg_integer()}
+          {:queued, App.Lock.repo(), non_neg_integer()}
+          | {:granted, App.Lock.repo()}
+          | {:released, App.Lock.repo()}
+          | {:finished, App.Lock.repo(), String.t(), non_neg_integer()}
 
   @type topic :: atom()
 

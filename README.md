@@ -36,7 +36,7 @@ name dashed or spaced, path absolute, relative, with a tilde, and sq-quoted with
 an embedded quote escaped as `'\''`. `test/git_command_test.exs` pins all of
 them.
 
-`App.Repo` is one process per repository, started on demand and registered in a
+`App.Lock` is one process per repository, started on demand and registered in a
 `Registry`. It does not run git, it hands out a token. The channel is the one
 that runs it, because it already owns the `Port` and cannot delegate that without
 making every byte of the packfile hop through one more process. Only

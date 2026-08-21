@@ -1,45 +1,45 @@
-defmodule App.RepoTest do
+defmodule App.LockTest do
   use ExUnit.Case, async: true
 
   alias App.Events
-  alias App.Repo
+  alias App.Lock
 
   setup do
     {:ok, repo: "priv/repos/test-#{System.unique_integer([:positive])}.git"}
   end
 
   test "the first token is handed out right away", %{repo: repo} do
-    assert :ok = Repo.acquire(repo)
+    assert :ok = Lock.acquire(repo)
   end
 
   test "the second one waits for the first release", %{repo: repo} do
-    :ok = Repo.acquire(repo)
+    :ok = Lock.acquire(repo)
     parent = self()
 
     task =
       Task.async(fn ->
-        :ok = Repo.acquire(repo)
+        :ok = Lock.acquire(repo)
         send(parent, :entered)
       end)
 
     refute_receive :entered, 200
-    Repo.release(repo)
+    Lock.release(repo)
     assert_receive :entered, 1_000
 
     Task.await(task)
   end
 
   test "the queue honours arrival order", %{repo: repo} do
-    :ok = Repo.acquire(repo)
+    :ok = Lock.acquire(repo)
     parent = self()
 
     tasks =
       for id <- 1..3 do
         task =
           Task.async(fn ->
-            :ok = Repo.acquire(repo)
+            :ok = Lock.acquire(repo)
             send(parent, {:turn, id})
-            Repo.release(repo)
+            Lock.release(repo)
           end)
 
         # Without the pause, the order they enter the queue is the order the
@@ -49,7 +49,7 @@ defmodule App.RepoTest do
         task
       end
 
-    Repo.release(repo)
+    Lock.release(repo)
 
     # assert_receive matches anywhere in the mailbox, so it cannot assert order.
     # Here each message is read one at a time, in the order it arrived.
@@ -72,7 +72,7 @@ defmodule App.RepoTest do
 
     holder =
       spawn(fn ->
-        :ok = Repo.acquire(repo)
+        :ok = Lock.acquire(repo)
         send(parent, :acquired)
         Process.sleep(:infinity)
       end)
@@ -82,31 +82,31 @@ defmodule App.RepoTest do
 
     Process.exit(holder, :kill)
 
-    assert :ok = Repo.acquire(repo)
+    assert :ok = Lock.acquire(repo)
   end
 
   test "different repositories do not block each other", %{repo: repo} do
-    :ok = Repo.acquire(repo)
-    assert :ok = Repo.acquire(repo <> ".other")
+    :ok = Lock.acquire(repo)
+    assert :ok = Lock.acquire(repo <> ".other")
   end
 
   test "the queue lifecycle is broadcast", %{repo: repo} do
     :ok = Events.subscribe(:repos)
     parent = self()
 
-    :ok = Repo.acquire(repo)
+    :ok = Lock.acquire(repo)
     assert_receive {Events, {:granted, ^repo}}, 1_000
 
     task =
       Task.async(fn ->
-        :ok = Repo.acquire(repo)
+        :ok = Lock.acquire(repo)
         send(parent, :entered)
-        Repo.release(repo)
+        Lock.release(repo)
       end)
 
     assert_receive {Events, {:queued, ^repo, 1}}, 1_000
 
-    Repo.release(repo)
+    Lock.release(repo)
     assert_receive {Events, {:released, ^repo}}, 1_000
     assert_receive {Events, {:granted, ^repo}}, 1_000
     assert_receive :entered, 1_000
@@ -120,7 +120,7 @@ defmodule App.RepoTest do
 
     holder =
       spawn(fn ->
-        :ok = Repo.acquire(repo)
+        :ok = Lock.acquire(repo)
         send(parent, :acquired)
         Process.sleep(:infinity)
       end)

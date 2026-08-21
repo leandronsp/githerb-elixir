@@ -3,7 +3,7 @@ defmodule App.SSHChannel do
   One process per SSH channel. Transport only.
 
   It parses nothing and decides nothing: `App.GitCommand` says what the client
-  asked for, `App.Repo` says when it may run, and this process owns the `Port`
+  asked for, `App.Lock` says when it may run, and this process owns the `Port`
   and moves bytes between it and the channel.
 
   The catch-all `handle_msg/2` clause is load bearing. The channel runs with
@@ -21,8 +21,8 @@ defmodule App.SSHChannel do
            channel: :ssh.channel_id() | nil,
            connection: :ssh.connection_ref() | nil,
            port: port() | nil,
-           guard: App.Repo.name() | nil,
-           repo: App.Repo.name() | nil,
+           guard: App.Lock.repo() | nil,
+           repo: App.Lock.repo() | nil,
            service: String.t() | nil
          }
 
@@ -81,19 +81,19 @@ defmodule App.SSHChannel do
   @impl true
   def terminate(_reason, _state), do: :ok
 
-  @spec guard(GitCommand.mode(), App.Repo.name()) :: App.Repo.name() | nil
+  @spec guard(GitCommand.mode(), App.Lock.repo()) :: App.Lock.repo() | nil
   defp guard(:write, repo) do
-    :ok = App.Repo.acquire(repo)
+    :ok = App.Lock.acquire(repo)
     repo
   end
 
   defp guard(:read, _repo), do: nil
 
-  @spec release(App.Repo.name() | nil) :: :ok
+  @spec release(App.Lock.repo() | nil) :: :ok
   defp release(nil), do: :ok
-  defp release(repo), do: App.Repo.release(repo)
+  defp release(repo), do: App.Lock.release(repo)
 
-  @spec run_git(String.t(), App.Repo.name()) :: port()
+  @spec run_git(String.t(), App.Lock.repo()) :: port()
   defp run_git(service, repo) do
     :ok = ensure_bare(repo)
 
@@ -103,10 +103,10 @@ defmodule App.SSHChannel do
     )
   end
 
-  @spec ensure_bare(App.Repo.name()) :: :ok
+  @spec ensure_bare(App.Lock.repo()) :: :ok
   defp ensure_bare(repo), do: if(File.dir?(repo), do: :ok, else: init_bare(repo))
 
-  @spec init_bare(App.Repo.name()) :: :ok
+  @spec init_bare(App.Lock.repo()) :: :ok
   defp init_bare(repo) do
     {_output, 0} = System.cmd("git", ["init", "--bare", "-b", "main", repo])
     :ok

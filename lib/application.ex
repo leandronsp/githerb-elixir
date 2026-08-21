@@ -6,9 +6,9 @@ defmodule App.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      {Registry, keys: :unique, name: App.RepoRegistry},
+      {Registry, keys: :unique, name: App.LockRegistry},
       {Registry, keys: :duplicate, name: App.EventRegistry},
-      {DynamicSupervisor, name: App.RepoSupervisor, strategy: :one_for_one},
+      {DynamicSupervisor, name: App.LockSupervisor, strategy: :one_for_one},
       App.SSHDaemon
     ]
 
