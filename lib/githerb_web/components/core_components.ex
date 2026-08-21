@@ -69,9 +69,10 @@ defmodule GitherbWeb.CoreComponents do
       {@rest}
     >
       <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
+        "w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
+        "flex items-start gap-3 border px-4 py-3 text-[0.8125rem] bg-base-100 rounded-[2px]",
+        @kind == :info && "border-primary",
+        @kind == :error && "border-error text-error"
       ]}>
         <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
         <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
