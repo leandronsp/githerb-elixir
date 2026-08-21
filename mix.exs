@@ -7,11 +7,18 @@ defmodule App.MixProject do
       version: "0.1.0",
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
-      deps: deps()
+      deps: deps(),
+      aliases: aliases(),
+      dialyzer: dialyzer()
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
+  # The gate runs in the test env so `mix test` is not the odd one out. Dialyzer
+  # then keeps its own PLT for that env, cached on the same volume.
+  def cli do
+    [preferred_envs: [check: :test]]
+  end
+
   def application do
     [
       extra_applications: [:logger, :ssh],
@@ -19,11 +26,33 @@ defmodule App.MixProject do
     ]
   end
 
-  # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      # {:dep_from_hexpm, "~> 0.3.0"},
-      # {:dep_from_git, git: "https://github.com/elixir-lang/my_dep.git", tag: "0.1.0"}
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
+    ]
+  end
+
+  # The PLT takes minutes to build and never changes unless deps do, so it lives
+  # on a named volume mounted at priv/plts.
+  defp dialyzer do
+    [
+      plt_local_path: "priv/plts",
+      plt_core_path: "priv/plts",
+      flags: [:unmatched_returns, :error_handling, :extra_return, :missing_return]
+    ]
+  end
+
+  defp aliases do
+    [
+      check: [
+        "format --check-formatted",
+        "deps.unlock --check-unused",
+        "compile --warnings-as-errors",
+        "credo --strict",
+        "dialyzer",
+        "test"
+      ]
     ]
   end
 end

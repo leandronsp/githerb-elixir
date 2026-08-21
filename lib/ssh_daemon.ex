@@ -9,11 +9,12 @@ defmodule App.SSHDaemon do
 
   @port 2222
 
+  @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
   @impl true
   def init(opts) do
-    Process.flag(:trap_exit, true)
+    _ = Process.flag(:trap_exit, true)
 
     {:ok, ref} =
       :ssh.daemon(Keyword.get(opts, :port, @port),

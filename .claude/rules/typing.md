@@ -27,7 +27,11 @@ a type checker bolted on.
   else that came off the wire is parsed once, into a shape the rest of the code
   can assume. Nothing downstream re-checks it.
 
-The gate is not wired yet: this project has no deps, so no Dialyzer, no Credo and
-no `mix check`. `make test` and `make compile` are what we have. When the gate
-lands it runs in Docker like everything else, with `--warnings-as-errors` and
-Dialyzer's `:unmatched_returns`. Until then the discipline is the gate.
+The gate is `make check`: format, unused deps, `compile --warnings-as-errors`,
+`credo --strict`, Dialyzer and the tests. Run it when a change set is done and
+fix whatever it raises. It runs in the test env so `mix test` is not the odd one
+out, and Dialyzer keeps a PLT per env on the `mix_plts` volume.
+
+Dialyzer runs with `:unmatched_returns`, `:error_handling`, `:extra_return` and
+`:missing_return`. When you deliberately discard a return, bind it to `_` with a
+comment saying why. Never silence it by dropping a flag.

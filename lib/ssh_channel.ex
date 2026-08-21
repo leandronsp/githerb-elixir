@@ -1,5 +1,27 @@
 defmodule App.SSHChannel do
+  @moduledoc """
+  One process per SSH channel. Transport only.
+
+  It parses nothing and decides nothing: `App.GitCommand` says what the client
+  asked for, `App.Repo` says when it may run, and this process owns the `Port`
+  and moves bytes between it and the channel.
+
+  The catch-all `handle_msg/2` clause is load bearing. The channel runs with
+  `trap_exit` on, so every `Port` it opens delivers an `{:EXIT, port, :normal}`
+  to the mailbox, and OTP answers an uncaught `function_clause` there by closing
+  the connection with no log at all.
+  """
+
   @behaviour :ssh_server_channel
+
+  alias App.GitCommand
+
+  @typep state :: %{
+           channel: :ssh.channel_id() | nil,
+           connection: :ssh.connection_ref() | nil,
+           port: port() | nil,
+           guard: App.Repo.name() | nil
+         }
 
   @impl true
   def init(_opts), do: {:ok, %{channel: nil, connection: nil, port: nil, guard: nil}}
@@ -10,14 +32,14 @@ defmodule App.SSHChannel do
   end
 
   def handle_msg({port, {:data, data}}, %{port: port} = state) do
-    :ssh_connection.send(state.connection, state.channel, data)
+    _ = :ssh_connection.send(state.connection, state.channel, data)
     {:ok, state}
   end
 
   def handle_msg({port, {:exit_status, code}}, %{port: port} = state) do
-    release(state.guard)
-    :ssh_connection.send_eof(state.connection, state.channel)
-    :ssh_connection.exit_status(state.connection, state.channel, code)
+    :ok = release(state.guard)
+    _ = :ssh_connection.send_eof(state.connection, state.channel)
+    _ = :ssh_connection.exit_status(state.connection, state.channel, code)
     {:stop, state.channel, state}
   end
 
@@ -25,12 +47,11 @@ defmodule App.SSHChannel do
 
   @impl true
   def handle_ssh_msg({:ssh_cm, connection, {:exec, channel, want_reply, command}}, state) do
-    :ssh_connection.reply_request(connection, want_reply, :success, channel)
+    _ = :ssh_connection.reply_request(connection, want_reply, :success, channel)
 
-    case App.GitCommand.parse(to_string(command)) do
-      {:ok, %{service: service, mode: mode, repo: repo}} ->
-        guard = guard(mode, repo)
-        {:ok, %{state | port: run_git(service, repo), guard: guard}}
+    case GitCommand.parse(to_string(command)) do
+      {:ok, %GitCommand{service: service, mode: mode, repo: repo}} ->
+        {:ok, %{state | port: run_git(service, repo), guard: guard(mode, repo)}}
 
       {:error, reason} ->
         deny(connection, channel, reason, state)
@@ -38,7 +59,7 @@ defmodule App.SSHChannel do
   end
 
   def handle_ssh_msg({:ssh_cm, _connection, {:data, _channel, 0, data}}, state) do
-    Port.command(state.port, data)
+    _ = Port.command(state.port, data)
     {:ok, state}
   end
 
@@ -47,6 +68,7 @@ defmodule App.SSHChannel do
   @impl true
   def terminate(_reason, _state), do: :ok
 
+  @spec guard(GitCommand.mode(), App.Repo.name()) :: App.Repo.name() | nil
   defp guard(:write, repo) do
     :ok = App.Repo.acquire(repo)
     repo
@@ -54,11 +76,13 @@ defmodule App.SSHChannel do
 
   defp guard(:read, _repo), do: nil
 
+  @spec release(App.Repo.name() | nil) :: :ok
   defp release(nil), do: :ok
   defp release(repo), do: App.Repo.release(repo)
 
+  @spec run_git(String.t(), App.Repo.name()) :: port()
   defp run_git(service, repo) do
-    File.dir?(repo) || System.cmd("git", ["init", "--bare", "-b", "main", repo])
+    :ok = ensure_bare(repo)
 
     Port.open(
       {:spawn_executable, System.find_executable("git")},
@@ -66,9 +90,20 @@ defmodule App.SSHChannel do
     )
   end
 
+  @spec ensure_bare(App.Repo.name()) :: :ok
+  defp ensure_bare(repo), do: if(File.dir?(repo), do: :ok, else: init_bare(repo))
+
+  @spec init_bare(App.Repo.name()) :: :ok
+  defp init_bare(repo) do
+    {_output, 0} = System.cmd("git", ["init", "--bare", "-b", "main", repo])
+    :ok
+  end
+
+  @spec deny(:ssh.connection_ref(), :ssh.channel_id(), GitCommand.reason(), state()) ::
+          {:stop, :ssh.channel_id(), state()}
   defp deny(connection, channel, reason, state) do
-    :ssh_connection.send(connection, channel, 1, "githerb: #{reason}\n")
-    :ssh_connection.exit_status(connection, channel, 128)
+    _ = :ssh_connection.send(connection, channel, 1, "githerb: #{reason}\n")
+    _ = :ssh_connection.exit_status(connection, channel, 128)
     {:stop, channel, state}
   end
 end

@@ -8,7 +8,7 @@ KEY   = $(CURDIR)/priv/ssh/client_key
 SSH   = ssh -i $(KEY) -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 TMP   = /tmp/githerb-smoke
 
-.PHONY: help setup up down restart wait logs ps console iex test compile format repos clean smoke smoke-push smoke-clone smoke-pull
+.PHONY: help setup up down restart wait logs ps console iex check test lint types compile format deps plt repos clean smoke smoke-push smoke-clone smoke-pull
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -48,14 +48,29 @@ console: ## Open a remote iex on the running server
 iex: ## Open a local iex with the port published (an alternative to up, not both)
 	$(RUN) --service-ports app iex -S mix
 
+check: ## The gate: format, unused deps, warnings as errors, credo, dialyzer, tests
+	$(RUN) app mix check
+
 test: ## Run the suite
 	$(RUN) app mix test
 
-compile: ## Compile
-	$(RUN) app mix compile
+lint: ## Credo, strict
+	$(RUN) app mix credo --strict
+
+types: ## Dialyzer
+	$(RUN) app mix dialyzer
+
+compile: ## Compile with warnings as errors
+	$(RUN) app mix compile --warnings-as-errors
 
 format: ## Format the code
 	$(RUN) app mix format
+
+deps: ## Fetch dependencies
+	$(RUN) app mix deps.get
+
+plt: ## Build the Dialyzer PLT (slow, cached on a volume)
+	$(RUN) app mix dialyzer --plt
 
 repos: ## List the served repositories and the last commit of each
 	@for r in priv/repos/*.git; do \

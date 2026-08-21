@@ -16,4 +16,4 @@ WORKDIR /app
 FROM base AS dev
 # Source and build artifacts come in through compose volumes. The daemon boots
 # with the app, named so `make console` can attach a remote shell.
-CMD ["elixir", "--sname", "githerb", "--cookie", "githerb", "-S", "mix", "run", "--no-halt"]
+CMD ["sh", "-c", "mix deps.get && elixir --sname githerb --cookie githerb -S mix run --no-halt"]

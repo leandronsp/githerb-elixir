@@ -13,9 +13,14 @@ The local Elixir is older than the one `mix.exs` requires, so `mix test` on the
 host fails before it does anything. Never run `mix` directly. Use the Makefile:
 
 - `make up` / `make down` / `make restart` for the server
+- `make check` is the gate: format, unused deps, warnings as errors, credo,
+  dialyzer, tests. Run it when a change set is done.
 - `make test` for the suite, `make smoke` for the end-to-end path
 - `make console` for a remote iex on the running node
 - `make repos` to see what is served
+
+Changing `mix.exs` or the `Dockerfile` needs `make down && make up`, not
+`make restart`: the CMD and the deps are baked at build time.
 
 `make restart` after editing anything in `lib/`. The container recompiles on
 boot, so a running daemon keeps serving the old module until it restarts, and the

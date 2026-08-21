@@ -26,3 +26,4 @@ app-*.tar
 # SSH host/client keys and the served repos are local dev state.
 /priv/ssh/
 /priv/repos/
+/priv/plts/

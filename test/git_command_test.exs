@@ -5,67 +5,67 @@ defmodule App.GitCommandTest do
 
   describe "accepted services" do
     test "upload-pack serves clone, fetch and pull, and is a read" do
-      assert {:ok, %{service: "upload-pack", mode: :read, repo: "priv/repos/x.git"}} =
+      assert {:ok, %GitCommand{service: "upload-pack", mode: :read, repo: "priv/repos/x.git"}} =
                GitCommand.parse("git-upload-pack '/x.git'")
     end
 
     test "receive-pack serves push, and is a write" do
-      assert {:ok, %{service: "receive-pack", mode: :write, repo: "priv/repos/x.git"}} =
+      assert {:ok, %GitCommand{service: "receive-pack", mode: :write, repo: "priv/repos/x.git"}} =
                GitCommand.parse("git-receive-pack '/x.git'")
     end
 
     test "upload-archive serves git archive --remote, and is a read" do
-      assert {:ok, %{service: "upload-archive", mode: :read, repo: "priv/repos/x.git"}} =
+      assert {:ok, %GitCommand{service: "upload-archive", mode: :read, repo: "priv/repos/x.git"}} =
                GitCommand.parse("git-upload-archive '/x.git'")
     end
 
     test "the client may override the command name with the spaced form" do
-      assert {:ok, %{service: "upload-pack", mode: :read}} =
+      assert {:ok, %GitCommand{service: "upload-pack", mode: :read}} =
                GitCommand.parse("git upload-pack '/x.git'")
 
-      assert {:ok, %{service: "receive-pack", mode: :write}} =
+      assert {:ok, %GitCommand{service: "receive-pack", mode: :write}} =
                GitCommand.parse("git receive-pack '/x.git'")
     end
   end
 
   describe "path forms the client sends" do
     test "absolute, coming from an ssh:// URL" do
-      assert {:ok, %{repo: "priv/repos/project.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project.git"}} =
                GitCommand.parse("git-upload-pack '/project.git'")
     end
 
     test "relative, coming from the scp form user@host:project.git" do
-      assert {:ok, %{repo: "priv/repos/project.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project.git"}} =
                GitCommand.parse("git-upload-pack 'project.git'")
     end
 
     test "tilde with a user, ssh://host/~alice/project.git" do
-      assert {:ok, %{repo: "priv/repos/project.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project.git"}} =
                GitCommand.parse("git-upload-pack '~alice/project.git'")
     end
 
     test "bare tilde, ssh://host/~/project.git" do
-      assert {:ok, %{repo: "priv/repos/project.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project.git"}} =
                GitCommand.parse("git-upload-pack '~/project.git'")
     end
 
     test "unquoted, which is what you type by hand over ssh" do
-      assert {:ok, %{repo: "priv/repos/project.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project.git"}} =
                GitCommand.parse("git-upload-pack project.git")
     end
 
     test "space inside the path, protected by the quotes" do
-      assert {:ok, %{repo: "priv/repos/my repo.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/my repo.git"}} =
                GitCommand.parse("git-upload-pack '/my repo.git'")
     end
 
     test "embedded single quote, which git escapes as '\\''" do
-      assert {:ok, %{repo: "priv/repos/it's.git"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/it's.git"}} =
                GitCommand.parse("git-upload-pack '/it'\\''s.git'")
     end
 
     test "without the .git suffix" do
-      assert {:ok, %{repo: "priv/repos/project"}} =
+      assert {:ok, %GitCommand{repo: "priv/repos/project"}} =
                GitCommand.parse("git-upload-pack '/project'")
     end
   end

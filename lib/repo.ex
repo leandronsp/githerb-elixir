@@ -14,16 +14,29 @@ defmodule App.Repo do
 
   use GenServer, restart: :temporary
 
+  @typedoc "The repository path under priv/repos, which is also the registry key."
+  @type name :: String.t()
+
+  @typep state :: %{
+           holder: reference() | nil,
+           waiting: :queue.queue(GenServer.from())
+         }
+
+  @spec start_link(name()) :: GenServer.on_start()
   def start_link(name), do: GenServer.start_link(__MODULE__, name, name: via(name))
 
   @doc "Blocks until the repository is free. No timeout, by decision."
+  @spec acquire(name()) :: :ok
   def acquire(name) do
-    DynamicSupervisor.start_child(App.RepoSupervisor, {__MODULE__, name})
+    # Already started is the common case and carries no information we act on.
+    _ = DynamicSupervisor.start_child(App.RepoSupervisor, {__MODULE__, name})
     GenServer.call(via(name), :acquire, :infinity)
   end
 
+  @spec release(name()) :: :ok
   def release(name), do: GenServer.cast(via(name), :release)
 
+  @spec via(name()) :: {:via, Registry, {App.RepoRegistry, name()}}
   defp via(name), do: {:via, Registry, {App.RepoRegistry, name}}
 
   @impl true
@@ -40,7 +53,7 @@ defmodule App.Repo do
   def handle_cast(:release, %{holder: nil} = state), do: {:noreply, state}
 
   def handle_cast(:release, %{holder: reference} = state) do
-    Process.demonitor(reference, [:flush])
+    _ = Process.demonitor(reference, [:flush])
     {:noreply, grant(%{state | holder: nil})}
   end
 
@@ -50,6 +63,7 @@ defmodule App.Repo do
 
   def handle_info(_message, state), do: {:noreply, state}
 
+  @spec grant(state()) :: state()
   defp grant(state) do
     case :queue.out(state.waiting) do
       {{:value, {pid, _tag} = from}, waiting} ->

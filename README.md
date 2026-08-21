@@ -107,6 +107,12 @@ the port published. The two compete for 2222, so use one or the other.
 `make test` runs the suite, which is where the `exec` translation and the queue
 semantics live. It does not need a running server.
 
+`make check` is the gate: format, unused deps, `compile --warnings-as-errors`,
+`credo --strict`, Dialyzer and the tests. Every public function carries a
+`@spec`, closed sets are union types and the parse result is a struct, so
+Dialyzer has real shapes to work with. `make plt` builds its cache, which lives
+on a volume because it takes minutes and only changes when the deps do.
+
 ## Smoke tests
 
 With the server up, `make smoke` runs the three in sequence. They cover the whole
