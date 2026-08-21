@@ -1,6 +1,7 @@
 defmodule App.RepoTest do
   use ExUnit.Case, async: true
 
+  alias App.Events
   alias App.Repo
 
   setup do
@@ -87,5 +88,46 @@ defmodule App.RepoTest do
   test "different repositories do not block each other", %{repo: repo} do
     :ok = Repo.acquire(repo)
     assert :ok = Repo.acquire(repo <> ".other")
+  end
+
+  test "the queue lifecycle is broadcast", %{repo: repo} do
+    :ok = Events.subscribe(:repos)
+    parent = self()
+
+    :ok = Repo.acquire(repo)
+    assert_receive {Events, {:granted, ^repo}}, 1_000
+
+    task =
+      Task.async(fn ->
+        :ok = Repo.acquire(repo)
+        send(parent, :entered)
+        Repo.release(repo)
+      end)
+
+    assert_receive {Events, {:queued, ^repo, 1}}, 1_000
+
+    Repo.release(repo)
+    assert_receive {Events, {:released, ^repo}}, 1_000
+    assert_receive {Events, {:granted, ^repo}}, 1_000
+    assert_receive :entered, 1_000
+
+    Task.await(task)
+  end
+
+  test "a holder that dies broadcasts the release", %{repo: repo} do
+    :ok = Events.subscribe(:repos)
+    parent = self()
+
+    holder =
+      spawn(fn ->
+        :ok = Repo.acquire(repo)
+        send(parent, :acquired)
+        Process.sleep(:infinity)
+      end)
+
+    assert_receive :acquired, 1_000
+    Process.exit(holder, :kill)
+
+    assert_receive {Events, {:released, ^repo}}, 1_000
   end
 end

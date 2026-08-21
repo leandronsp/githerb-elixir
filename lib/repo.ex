@@ -14,10 +14,13 @@ defmodule App.Repo do
 
   use GenServer, restart: :temporary
 
+  alias App.Events
+
   @typedoc "The repository path under priv/repos, which is also the registry key."
   @type name :: String.t()
 
   @typep state :: %{
+           name: name(),
            holder: reference() | nil,
            waiting: :queue.queue(GenServer.from())
          }
@@ -40,26 +43,34 @@ defmodule App.Repo do
   defp via(name), do: {:via, Registry, {App.RepoRegistry, name}}
 
   @impl true
-  def init(_name), do: {:ok, %{holder: nil, waiting: :queue.new()}}
+  def init(name), do: {:ok, %{name: name, holder: nil, waiting: :queue.new()}}
 
   @impl true
-  def handle_call(:acquire, {pid, _tag}, %{holder: nil} = state),
-    do: {:reply, :ok, %{state | holder: Process.monitor(pid)}}
+  def handle_call(:acquire, {pid, _tag}, %{holder: nil} = state) do
+    :ok = Events.broadcast(:repos, {:granted, state.name})
+    {:reply, :ok, %{state | holder: Process.monitor(pid)}}
+  end
 
-  def handle_call(:acquire, from, state),
-    do: {:noreply, %{state | waiting: :queue.in(from, state.waiting)}}
+  def handle_call(:acquire, from, state) do
+    waiting = :queue.in(from, state.waiting)
+    :ok = Events.broadcast(:repos, {:queued, state.name, :queue.len(waiting)})
+    {:noreply, %{state | waiting: waiting}}
+  end
 
   @impl true
   def handle_cast(:release, %{holder: nil} = state), do: {:noreply, state}
 
   def handle_cast(:release, %{holder: reference} = state) do
     _ = Process.demonitor(reference, [:flush])
+    :ok = Events.broadcast(:repos, {:released, state.name})
     {:noreply, grant(%{state | holder: nil})}
   end
 
   @impl true
-  def handle_info({:DOWN, reference, :process, _pid, _reason}, %{holder: reference} = state),
-    do: {:noreply, grant(%{state | holder: nil})}
+  def handle_info({:DOWN, reference, :process, _pid, _reason}, %{holder: reference} = state) do
+    :ok = Events.broadcast(:repos, {:released, state.name})
+    {:noreply, grant(%{state | holder: nil})}
+  end
 
   def handle_info(_message, state), do: {:noreply, state}
 
@@ -68,6 +79,7 @@ defmodule App.Repo do
     case :queue.out(state.waiting) do
       {{:value, {pid, _tag} = from}, waiting} ->
         GenServer.reply(from, :ok)
+        :ok = Events.broadcast(:repos, {:granted, state.name})
         %{state | holder: Process.monitor(pid), waiting: waiting}
 
       {:empty, _waiting} ->

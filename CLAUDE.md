@@ -31,6 +31,15 @@ the connection before anything is listening inside, so it reports success while
 the app is still compiling. `make up` and `make restart` already wait on the real
 SSH handshake.
 
+## make console can kill the server
+
+`iex --remsh` runs the shell process on the remote node, and when that shell
+reads EOF the whole node goes down with it, exit 0, no error in the log. Ctrl-D
+in `make console` stops the git server. Leave the console with `Ctrl+G` then `q`.
+
+The compose service carries `restart: unless-stopped` because of this. The server
+comes back on its own; `make wait` blocks until it answers again.
+
 ## Never touch priv/repos from the host while the server is up
 
 Delete served repositories through the container, `docker compose exec -T app rm

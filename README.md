@@ -93,11 +93,34 @@ Host githerb
 
 Then it is `git push githerb:my-repo.git main`.
 
+## Events
+
+`App.Events` is publish/subscribe over a `Registry` with duplicate keys. No
+dependency: for a single node that is all pub/sub is. Subscribers receive
+`{App.Events, event}` so a `handle_info/2` can tell our messages apart.
+
+The `:repos` topic carries the queue lifecycle and what each channel finished:
+
+```elixir
+{:granted, "priv/repos/x.git"}
+{:queued, "priv/repos/x.git", 2}
+{:released, "priv/repos/x.git"}
+{:finished, "priv/repos/x.git", "receive-pack", 0}
+```
+
+Subscribe from `make console` and run a push to watch it. A read never appears as
+`:granted` or `:queued`, because `upload-pack` does not take the token.
+
 ## Console
 
 `make console` opens a remote `iex` on the node that is serving, without starting
 a second BEAM. The container has a fixed hostname, so the node is always
 `githerb@githerb`.
+
+Leave it with `Ctrl+G` then `q`. **Ctrl-D takes the server down with it**: the
+remsh shell runs on the remote node, and an EOF there halts the whole node, exit
+0, nothing in the log. The compose service carries `restart: unless-stopped` for
+exactly this, so it comes back on its own.
 
 To work interactively instead of detached, `make iex` starts an `iex -S mix` with
 the port published. The two compete for 2222, so use one or the other.

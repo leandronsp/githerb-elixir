@@ -14,6 +14,9 @@ services:
     # Fixed hostname so the BEAM node is always githerb@githerb and `make console`
     # can attach without looking the container up.
     hostname: githerb
+    # A remsh shell that reads EOF takes the remote node down with it, so the
+    # server has to be able to come back on its own. See CLAUDE.md.
+    restart: unless-stopped
     ports:
       - "2222:2222"
     stdin_open: true

@@ -7,6 +7,7 @@ defmodule App.Application do
   def start(_type, _args) do
     children = [
       {Registry, keys: :unique, name: App.RepoRegistry},
+      {Registry, keys: :duplicate, name: App.EventRegistry},
       {DynamicSupervisor, name: App.RepoSupervisor, strategy: :one_for_one},
       App.SSHDaemon
     ]

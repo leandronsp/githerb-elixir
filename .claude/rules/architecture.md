@@ -20,6 +20,8 @@ until there is a second context to separate from the first.
   serialisation. It owns the token and the queue.
 - `App.SSHChannel` — one process per SSH channel. Transport only: parses nothing,
   decides nothing, owns the `Port` and moves bytes.
+- `App.Events` — publish/subscribe over a duplicate-key `Registry`. Stdlib only,
+  no dependency, single node.
 - `App.SSHDaemon` — owns the listener's lifetime.
 - `App.Application` — the tree.
 

@@ -14,17 +14,22 @@ defmodule App.SSHChannel do
 
   @behaviour :ssh_server_channel
 
+  alias App.Events
   alias App.GitCommand
 
   @typep state :: %{
            channel: :ssh.channel_id() | nil,
            connection: :ssh.connection_ref() | nil,
            port: port() | nil,
-           guard: App.Repo.name() | nil
+           guard: App.Repo.name() | nil,
+           repo: App.Repo.name() | nil,
+           service: String.t() | nil
          }
 
   @impl true
-  def init(_opts), do: {:ok, %{channel: nil, connection: nil, port: nil, guard: nil}}
+  def init(_opts) do
+    {:ok, %{channel: nil, connection: nil, port: nil, guard: nil, repo: nil, service: nil}}
+  end
 
   @impl true
   def handle_msg({:ssh_channel_up, channel, connection}, state) do
@@ -38,6 +43,7 @@ defmodule App.SSHChannel do
 
   def handle_msg({port, {:exit_status, code}}, %{port: port} = state) do
     :ok = release(state.guard)
+    :ok = Events.broadcast(:repos, {:finished, state.repo, state.service, code})
     _ = :ssh_connection.send_eof(state.connection, state.channel)
     _ = :ssh_connection.exit_status(state.connection, state.channel, code)
     {:stop, state.channel, state}
@@ -51,7 +57,14 @@ defmodule App.SSHChannel do
 
     case GitCommand.parse(to_string(command)) do
       {:ok, %GitCommand{service: service, mode: mode, repo: repo}} ->
-        {:ok, %{state | port: run_git(service, repo), guard: guard(mode, repo)}}
+        {:ok,
+         %{
+           state
+           | port: run_git(service, repo),
+             guard: guard(mode, repo),
+             repo: repo,
+             service: service
+         }}
 
       {:error, reason} ->
         deny(connection, channel, reason, state)
