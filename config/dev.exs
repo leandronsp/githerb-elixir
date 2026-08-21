@@ -1,11 +1,11 @@
 import Config
 
 # Configure your database
-config :app, App.Repo,
+config :githerb, Githerb.Repo,
   username: "postgres",
   password: "postgres",
   hostname: System.get_env("DB_HOST", "db"),
-  database: "app_dev",
+  database: "githerb_dev",
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
@@ -16,7 +16,7 @@ config :app, App.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :app, AppWeb.Endpoint,
+config :githerb, GitherbWeb.Endpoint,
   # Bind to 0.0.0.0 to expose the server to the docker host machine.
   # This makes make the service accessible from any network interface.
   # Change to `ip: {127, 0, 0, 1}` to allow access only from the server machine.
@@ -26,8 +26,8 @@ config :app, AppWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "bmLuqNT6D+XfttpTGs68cotms5M4A0/5KJ/PvH4UnYasm4AaoAA5QEEppNV25WlD",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:app, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:app, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:githerb, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:githerb, ~w(--watch)]}
   ]
 
 # ## SSL Support
@@ -54,7 +54,7 @@ config :app, AppWeb.Endpoint,
 # different ports.
 
 # Enable dev routes for dashboard and mailbox
-config :app, dev_routes: true
+config :githerb, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"

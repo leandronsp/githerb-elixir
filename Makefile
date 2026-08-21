@@ -44,7 +44,7 @@ ps: ## Show the container state
 	$(DC) ps
 
 psql: ## Open a psql shell on the dev database
-	$(DC) exec db psql -U postgres app_dev
+	$(DC) exec db psql -U postgres githerb_dev
 
 console: ## Open a remote iex on the running server
 	$(DC) exec app iex --sname console --cookie githerb --remsh githerb@githerb

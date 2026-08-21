@@ -75,7 +75,7 @@ test was actually covering.
 `assert_receive` matches anywhere in the mailbox, so it never asserts order. Read
 messages one at a time with `receive` when order is the thing under test.
 
-`App.GitCommand`'s service table is a security boundary, not styling. Anything
+`Githerb.GitCommand`'s service table is a security boundary, not styling. Anything
 not in it would be forwarded as a git subcommand. Adding a service means adding a
 test.
 

@@ -1,9 +1,9 @@
-defmodule App.MixProject do
+defmodule Githerb.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :app,
+      app: :githerb,
       version: "0.1.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -18,7 +18,7 @@ defmodule App.MixProject do
 
   def application do
     [
-      mod: {App.Application, []},
+      mod: {Githerb.Application, []},
       extra_applications: [:logger, :runtime_tools, :ssh]
     ]
   end
@@ -91,8 +91,8 @@ defmodule App.MixProject do
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind app", "esbuild app"],
-      "assets.deploy": ["tailwind app --minify", "esbuild app --minify", "phx.digest"],
+      "assets.build": ["compile", "tailwind githerb", "esbuild githerb"],
+      "assets.deploy": ["tailwind githerb --minify", "esbuild githerb --minify", "phx.digest"],
       check: [
         "format --check-formatted",
         "deps.unlock --check-unused",

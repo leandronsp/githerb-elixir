@@ -13,7 +13,7 @@ When you run `git push`, the client opens an SSH session and sends a single
 string is `git-upload-pack '/repo.git'`. After that the channel only carries
 bytes.
 
-`App.SSHChannel` implements the `:ssh_server_channel` behaviour, which underneath
+`Githerb.SSHChannel` implements the `:ssh_server_channel` behaviour, which underneath
 is a `gen_server` from OTP itself. Messages split like this:
 
 - `handle_ssh_msg/2` receives what comes from the SSH protocol, meaning the
@@ -27,7 +27,7 @@ runs with `trap_exit` on, so the `Port` from `git init` delivers an
 `function_clause` by closing the connection silently, and the client only sees
 `could not read from remote`.
 
-`App.GitCommand` translates the `exec` line and is the only thing that decides
+`Githerb.GitCommand` translates the `exec` line and is the only thing that decides
 what runs. Three services and nothing else, `git-upload-pack`,
 `git-receive-pack` and `git-upload-archive`, which makes its table an allowlist.
 Before it, any token became a git subcommand, and `ssh githerb "gc 'x.git'"`
@@ -36,7 +36,7 @@ name dashed or spaced, path absolute, relative, with a tilde, and sq-quoted with
 an embedded quote escaped as `'\''`. `test/git_command_test.exs` pins all of
 them.
 
-`App.Lock` is one process per repository, started on demand and registered in a
+`Githerb.Lock` is one process per repository, started on demand and registered in a
 `Registry`. It does not run git, it hands out a token. The channel is the one
 that runs it, because it already owns the `Port` and cannot delegate that without
 making every byte of the packfile hop through one more process. Only
@@ -47,9 +47,9 @@ create a bottleneck git does not have.
 The token is monitored. A channel that dies mid-push frees the repository by
 itself, otherwise `release` would never arrive and the queue would stall forever.
 
-`App.SSHDaemon` is a GenServer that holds the daemon ref and stops it on
+`Githerb.SSHDaemon` is a GenServer that holds the daemon ref and stops it on
 shutdown, since `:ssh.daemon/2` starts the listener inside the `:ssh`
-application's own tree. `App.Application` puts it under supervision, so the
+application's own tree. `Githerb.Application` puts it under supervision, so the
 server comes up with the app.
 
 The repository is created on demand on the first push, under `priv/repos/`. That
@@ -99,10 +99,10 @@ Then it is `git push githerb:my-repo.git main`.
 
 ## Events
 
-`App.Events` is publish/subscribe over `Phoenix.PubSub`. It was a duplicate-key
+`Githerb.Events` is publish/subscribe over `Phoenix.PubSub`. It was a duplicate-key
 `Registry` while the project had no dependencies, and the interface did not
 change when Phoenix brought a pub/sub of its own into the tree. Subscribers
-receive `{App.Events, event}` so a `handle_info/2` can tell our messages apart.
+receive `{Githerb.Events, event}` so a `handle_info/2` can tell our messages apart.
 
 The `:repos` topic carries the queue lifecycle and what each channel finished:
 
