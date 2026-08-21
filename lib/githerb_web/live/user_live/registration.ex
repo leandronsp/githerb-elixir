@@ -7,47 +7,47 @@ defmodule GitherbWeb.UserLive.Registration do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div class="mx-auto max-w-sm">
-        <div class="text-center">
-          <.header>
-            Register for an account
-            <:subtitle>
-              Already registered?
-              <.link navigate={~p"/users/log-in"} class="font-semibold text-brand hover:underline">
-                Log in
-              </.link>
-              to your account now.
-            </:subtitle>
-          </.header>
-        </div>
+    <Layouts.auth flash={@flash} title="Create your account">
+      <.form
+        for={@form}
+        id="registration_form"
+        phx-submit="save"
+        phx-change="validate"
+        class="flex flex-col gap-5"
+      >
+        <.input
+          field={@form[:login]}
+          type="text"
+          label="Username"
+          autocomplete="username"
+          spellcheck="false"
+          required
+          phx-mounted={JS.focus()}
+        />
 
-        <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
-          <.input
-            field={@form[:login]}
-            type="text"
-            label="Username"
-            autocomplete="username"
-            spellcheck="false"
-            required
-            phx-mounted={JS.focus()}
-          />
+        <.input
+          field={@form[:email]}
+          type="email"
+          label="Email"
+          autocomplete="email"
+          spellcheck="false"
+          required
+        />
 
-          <.input
-            field={@form[:email]}
-            type="email"
-            label="Email"
-            autocomplete="email"
-            spellcheck="false"
-            required
-          />
+        <.button phx-disable-with="Creating account..." class="btn btn-primary w-full mt-3">
+          Create account
+        </.button>
+      </.form>
 
-          <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">
-            Create an account
-          </.button>
-        </.form>
-      </div>
-    </Layouts.app>
+      <p class="mt-4 text-[0.8125rem] text-base-content/70">
+        We send a sign-in link to that address. No password to choose yet.
+      </p>
+
+      <:alternate>
+        <span class="text-base-content/70">Already have an account?</span>
+        <.link navigate={~p"/users/log-in"} class="text-primary underline">Sign in</.link>
+      </:alternate>
+    </Layouts.auth>
     """
   end
 

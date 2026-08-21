@@ -5,93 +5,100 @@ defmodule GitherbWeb.UserLive.Login do
 
   @impl true
   def render(assigns) do
+    # Sudo mode sends an already-signed-in user back here to prove it is still
+    # them. Read through @current_scope so the lazy assign actually resolves.
+    assigns =
+      if assigns.current_scope do
+        assign(assigns,
+          title: "Confirm it is you",
+          notice: "You need to reauthenticate before doing anything sensitive to this account."
+        )
+      else
+        assign(assigns, title: "Sign in to githerb", notice: nil)
+      end
+
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div class="mx-auto max-w-sm space-y-4">
-        <div class="text-center">
-          <.header>
-            <p>Log in</p>
-            <:subtitle>
-              <%= if @current_scope do %>
-                You need to reauthenticate to perform sensitive actions on your account.
-              <% else %>
-                Don't have an account? <.link
-                  navigate={~p"/users/register"}
-                  class="font-semibold text-brand hover:underline"
-                  phx-no-format
-                >Sign up</.link> for an account now.
-              <% end %>
-            </:subtitle>
-          </.header>
-        </div>
-
-        <div :if={local_mail_adapter?()} class="alert alert-info">
-          <.icon name="hero-information-circle" class="size-6 shrink-0" />
-          <div>
-            <p>You are running the local mail adapter.</p>
-            <p>
-              To see sent emails, visit <.link href="/dev/mailbox" class="underline">the mailbox page</.link>.
-            </p>
-          </div>
-        </div>
-
-        <.form
-          :let={f}
-          for={@form}
-          id="login_form_magic"
-          action={~p"/users/log-in"}
-          phx-submit="submit_magic"
-        >
-          <.input
-            readonly={!!@current_scope}
-            field={f[:email]}
-            type="email"
-            label="Email"
-            autocomplete="username"
-            spellcheck="false"
-            required
-            phx-mounted={JS.focus()}
-          />
-          <.button class="btn btn-primary w-full">
-            Log in with email <span aria-hidden="true">→</span>
-          </.button>
-        </.form>
-
-        <div class="divider">or</div>
-
-        <.form
-          :let={f}
-          for={@form}
-          id="login_form_password"
-          action={~p"/users/log-in"}
-          phx-submit="submit_password"
-          phx-trigger-action={@trigger_submit}
-        >
-          <.input
-            readonly={!!@current_scope}
-            field={f[:email]}
-            type="email"
-            label="Email"
-            autocomplete="username"
-            spellcheck="false"
-            required
-          />
-          <.input
-            field={@form[:password]}
-            type="password"
-            label="Password"
-            autocomplete="current-password"
-            spellcheck="false"
-          />
-          <.button class="btn btn-primary w-full" name={@form[:remember_me].name} value="true">
-            Log in and stay logged in <span aria-hidden="true">→</span>
-          </.button>
-          <.button class="btn btn-primary btn-soft w-full mt-2">
-            Log in only this time
-          </.button>
-        </.form>
+    <Layouts.auth flash={@flash} title={@title} notice={@notice}>
+      <div
+        :if={local_mail_adapter?()}
+        class="mb-6 border border-[var(--gh-border-strong)] px-3 py-2 text-[0.8125rem]"
+      >
+        Mail is going to the local adapter. Sent messages are at <.link
+          href="/dev/mailbox"
+          class="text-primary underline"
+        >/dev/mailbox</.link>.
       </div>
-    </Layouts.app>
+
+      <.form
+        :let={f}
+        for={@form}
+        id="login_form_password"
+        action={~p"/users/log-in"}
+        phx-submit="submit_password"
+        phx-trigger-action={@trigger_submit}
+        class="flex flex-col gap-5"
+      >
+        <.input
+          readonly={!!@current_scope}
+          field={f[:email]}
+          type="email"
+          label="Email"
+          autocomplete="username"
+          spellcheck="false"
+          required
+          phx-mounted={JS.focus()}
+        />
+        <.input
+          field={@form[:password]}
+          type="password"
+          label="Password"
+          autocomplete="current-password"
+          spellcheck="false"
+        />
+        <.button
+          class="btn btn-primary w-full mt-3"
+          name={@form[:remember_me].name}
+          value="true"
+          phx-disable-with="Signing in..."
+        >
+          Sign in
+        </.button>
+      </.form>
+
+      <.form
+        :let={f}
+        for={@form}
+        id="login_form_magic"
+        action={~p"/users/log-in"}
+        phx-submit="submit_magic"
+        class="mt-8 border-t border-[var(--gh-border)] pt-6"
+      >
+        <p class="text-[0.8125rem] text-base-content/70">
+          No password set yet? Get a one-time sign-in link by email.
+        </p>
+        <.input
+          readonly={!!@current_scope}
+          field={f[:email]}
+          type="email"
+          label="Email"
+          autocomplete="username"
+          spellcheck="false"
+          required
+          class="mt-4"
+        />
+        <button
+          class="btn w-full mt-4 border-[var(--gh-border-strong)] bg-transparent"
+          phx-disable-with="Sending..."
+        >
+          Email me a sign-in link
+        </button>
+      </.form>
+
+      <:alternate :if={!@notice}>
+        <span class="text-base-content/70">Need an account?</span>
+        <.link navigate={~p"/users/register"} class="text-primary underline">Register</.link>
+      </:alternate>
+    </Layouts.auth>
     """
   end
 

@@ -7,7 +7,7 @@ defmodule Githerb.SSHDaemon do
 
   use GenServer
 
-  @port 2222
+  alias Githerb.SSH.Endpoint
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
@@ -17,7 +17,7 @@ defmodule Githerb.SSHDaemon do
     _ = Process.flag(:trap_exit, true)
 
     {:ok, ref} =
-      :ssh.daemon(Keyword.get(opts, :port, @port),
+      :ssh.daemon(Keyword.get(opts, :port, Endpoint.port()),
         system_dir: ~c"priv/ssh",
         user_dir: ~c"priv/ssh",
         ssh_cli: {Githerb.SSHChannel, []},

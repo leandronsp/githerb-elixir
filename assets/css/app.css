@@ -2,12 +2,12 @@
    https://tailwindcss.com/docs/configuration */
 
 @import "tailwindcss" source(none);
-@import "phoenix-colocated/app/colocated.css";
+@import "phoenix-colocated/githerb/colocated.css";
 @source "../css";
 @source "../js";
-@source "../../lib/app_web";
+@source "../../lib/githerb_web";
 /* Required for Tailwind to automatically pick up changes in colocated CSS files in dev */
-@source "../../_build/dev/phoenix-colocated/app/*/";
+@source "../../_build/dev/phoenix-colocated/githerb/*/";
 
 /* A Tailwind plugin that makes "hero-#{ICON}" classes available.
    The heroicons installation itself is managed by your mix.exs */
@@ -22,72 +22,80 @@
   We ship with two themes, a light one inspired on Phoenix colors and a dark one inspired
   on Elixir colors. Build your own at: https://daisyui.com/theme-generator/ */
 @plugin "daisyui/packages/bundle/daisyui-theme" {
-  name: "dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: oklch(30.33% 0.016 252.42);
-  --color-base-200: oklch(25.26% 0.014 253.1);
-  --color-base-300: oklch(20.15% 0.012 254.09);
-  --color-base-content: oklch(97.807% 0.029 256.847);
-  --color-primary: oklch(58% 0.233 277.117);
-  --color-primary-content: oklch(96% 0.018 272.314);
-  --color-secondary: oklch(58% 0.233 277.117);
-  --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(60% 0.25 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
-  --color-neutral: oklch(37% 0.044 257.287);
-  --color-neutral-content: oklch(98% 0.003 247.858);
-  --color-info: oklch(58% 0.158 241.966);
-  --color-info-content: oklch(97% 0.013 236.62);
-  --color-success: oklch(60% 0.118 184.704);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
-  --noise: 0;
-}
-
-@plugin "daisyui/packages/bundle/daisyui-theme" {
   name: "light";
   default: true;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92% 0.004 286.32);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(70% 0.213 47.604);
-  --color-primary-content: oklch(98% 0.016 73.684);
-  --color-secondary: oklch(55% 0.027 264.364);
-  --color-secondary-content: oklch(98% 0.002 247.839);
-  --color-accent: oklch(0% 0 0);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(44% 0.017 285.786);
-  --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
-  --color-info-content: oklch(97% 0.014 254.604);
-  --color-success: oklch(70% 0.14 182.503);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.21875rem;
-  --size-field: 0.21875rem;
-  --border: 1.5px;
-  --depth: 1;
+
+  --color-base-100: #FBFBF9;
+  --color-base-200: #F3F3EF;
+  --color-base-300: #E7E7E1;
+  --color-base-content: #191B16;
+
+  --color-primary: #3A6B35;
+  --color-primary-content: #FBFBF9;
+  --color-secondary: #55594E;
+  --color-secondary-content: #FBFBF9;
+  --color-accent: #3A6B35;
+  --color-accent-content: #FBFBF9;
+  --color-neutral: #191B16;
+  --color-neutral-content: #FBFBF9;
+
+  --color-info: #2A5C8A;
+  --color-info-content: #FBFBF9;
+  --color-success: #3A6B35;
+  --color-success-content: #FBFBF9;
+  --color-warning: #8A5A15;
+  --color-warning-content: #FBFBF9;
+  --color-error: #A82F26;
+  --color-error-content: #FBFBF9;
+
+  --radius-selector: 0.125rem;
+  --radius-field: 0.125rem;
+  --radius-box: 0.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/packages/bundle/daisyui-theme" {
+  name: "dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: "dark";
+
+  --color-base-100: #101210;
+  --color-base-200: #171A17;
+  --color-base-300: #1F231F;
+  --color-base-content: #E6E8E4;
+
+  --color-primary: #6FA85C;
+  --color-primary-content: #101210;
+  --color-secondary: #9BA097;
+  --color-secondary-content: #101210;
+  --color-accent: #6FA85C;
+  --color-accent-content: #101210;
+  --color-neutral: #E6E8E4;
+  --color-neutral-content: #101210;
+
+  --color-info: #6FA3D4;
+  --color-info-content: #101210;
+  --color-success: #6FA85C;
+  --color-success-content: #101210;
+  --color-warning: #D9A756;
+  --color-warning-content: #101210;
+  --color-error: #E4796E;
+  --color-error-content: #101210;
+
+  --radius-selector: 0.125rem;
+  --radius-field: 0.125rem;
+  --radius-box: 0.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
   --noise: 0;
 }
 
@@ -101,5 +109,115 @@
 
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+    Consolas, "Liberation Mono", monospace;
+}
+
+/* Tokens daisyUI has no slot for. */
+:root {
+  --gh-border: #D8D8D0;
+  --gh-border-strong: #8E9186;
+  --gh-text-muted: #6E7368;
+  --gh-accent-hover: #2F5A2B;
+}
+
+[data-theme="dark"] {
+  --gh-border: #2A2E29;
+  --gh-border-strong: #5E655B;
+  --gh-text-muted: #7C8279;
+  --gh-accent-hover: #83BC70;
+}
+
+/* Flatten daisyUI's form controls: no elevation, no glow, mono labels. */
+@layer components {
+  .input,
+  .select,
+  .textarea {
+    border-color: var(--gh-border-strong);
+    background-color: var(--color-base-100);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    box-shadow: none;
+    transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .input:focus-visible,
+  .select:focus-visible,
+  .textarea:focus-visible {
+    outline: 1px solid var(--color-primary);
+    outline-offset: 0;
+    border-color: var(--color-primary);
+    transition: none;
+  }
+
+  .input::placeholder {
+    color: var(--gh-text-muted);
+  }
+
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gh-text-muted);
+    opacity: 1;
+  }
+
+  .btn {
+    --btn-shadow: none;
+    --btn-noise: none;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    height: 2.5rem;
+    min-height: 2.5rem;
+    box-shadow: none;
+    transition:
+      background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .btn:hover {
+    transform: none;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--gh-accent-hover);
+    border-color: var(--gh-accent-hover);
+  }
+
+  .btn-primary:active {
+    filter: brightness(0.94);
+  }
+
+  .btn:focus-visible {
+    outline: 1px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .btn[disabled] {
+    background-color: var(--color-base-300);
+    border-color: var(--gh-border);
+    color: var(--gh-text-muted);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
 
 /* This file is for your main application CSS */

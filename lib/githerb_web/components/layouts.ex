@@ -5,6 +5,9 @@ defmodule GitherbWeb.Layouts do
   """
   use GitherbWeb, :html
 
+  alias Githerb.SSH.Endpoint
+  alias Githerb.SSH.HostKeys
+
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
   # skeleton of your application, namely HTML headers
@@ -69,6 +72,96 @@ defmodule GitherbWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
+    """
+  end
+
+  @doc """
+  The shell for the pages an unauthenticated visitor sees.
+
+  Two columns. The left one carries the form; the right one publishes this
+  server's identity, which is the fingerprint a first connection has to be
+  checked against, and the only channel to obtain it safely is not SSH.
+  """
+  attr :flash, :map, required: true
+  attr :title, :string, required: true
+  attr :notice, :string, default: nil
+  slot :inner_block, required: true
+  slot :alternate
+
+  def auth(assigns) do
+    assigns =
+      assigns
+      |> assign(:host_keys, HostKeys.all())
+      |> assign(:ssh_host, Endpoint.host())
+      |> assign(:ssh_port, Endpoint.port())
+
+    ~H"""
+    <main class="min-h-dvh grid grid-cols-1 lg:grid-cols-[34rem_1fr] xl:grid-cols-[36rem_1fr]">
+      <div class="relative flex flex-col justify-between px-6 py-10 sm:px-10 sm:py-12 lg:px-14 border-b lg:border-b-0 lg:border-r border-[var(--gh-border)]">
+        <p class="font-mono text-[0.9375rem] font-medium">
+          <span class="text-base-content/60">git</span><span class="text-primary">herb</span>
+        </p>
+
+        <div class="my-auto w-full max-w-[22rem] py-12">
+          <h1 class="font-mono text-2xl font-medium tracking-[-0.02em]">{@title}</h1>
+          <p :if={@notice} class="mt-3 text-[0.8125rem] text-base-content/70">{@notice}</p>
+          <div class="mt-8">
+            {render_slot(@inner_block)}
+          </div>
+          <div :if={@alternate != []} class="mt-6 text-[0.8125rem]">
+            {render_slot(@alternate)}
+          </div>
+        </div>
+
+        <p class="font-mono text-xs text-[var(--gh-text-muted)]">
+          githerb {Application.spec(:githerb, :vsn)} · self-hosted · SSH on {@ssh_port}
+        </p>
+      </div>
+
+      <div class="bg-base-200 px-6 py-10 lg:px-16 lg:py-12 flex flex-col justify-center">
+        <div class="w-full max-w-[38rem]">
+          <h2 class="font-mono text-xs font-medium uppercase tracking-[0.09em] text-[var(--gh-text-muted)]">
+            This server
+          </h2>
+
+          <p class="mt-4 font-mono text-[0.8125rem] break-all">
+            git@{@ssh_host}:{@ssh_port}
+          </p>
+
+          <div :if={@host_keys != []} class="mt-8">
+            <h2 class="font-mono text-xs font-medium uppercase tracking-[0.09em] text-[var(--gh-text-muted)]">
+              Host key fingerprints
+            </h2>
+            <p class="mt-2 text-[0.8125rem] text-base-content/70">
+              Compare these the first time you connect, before you answer yes.
+            </p>
+            <dl class="mt-4 border-t border-[var(--gh-border)]">
+              <div
+                :for={key <- @host_keys}
+                class="flex flex-col gap-1 border-b border-[var(--gh-border)] py-3 sm:flex-row sm:items-baseline sm:gap-6"
+              >
+                <dt class="font-mono text-xs text-[var(--gh-text-muted)] sm:w-24 sm:shrink-0">
+                  {key.algorithm}
+                </dt>
+                <dd class="font-mono text-[0.8125rem] break-all">{key.fingerprint}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="mt-8">
+            <h2 class="font-mono text-xs font-medium uppercase tracking-[0.09em] text-[var(--gh-text-muted)]">
+              ~/.ssh/config
+            </h2>
+            <pre class="mt-4 overflow-x-auto bg-base-300 px-4 py-4 font-mono text-[0.8125rem] leading-6 rounded-[2px]"><code>{ssh_config(@ssh_host, @ssh_port)}</code></pre>
+            <p class="mt-3 text-[0.8125rem] text-base-content/70">
+              With that block a remote is <span class="font-mono">githerb:you/repo.git</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <.flash_group flash={@flash} />
+    </main>
     """
   end
 
@@ -155,6 +248,17 @@ defmodule GitherbWeb.Layouts do
         <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
     </div>
+    """
+  end
+
+  @spec ssh_config(String.t(), :inet.port_number()) :: String.t()
+  defp ssh_config(host, port) do
+    """
+    Host githerb
+      HostName #{host}
+      Port #{port}
+      User git
+      IdentityFile ~/.ssh/id_ed25519\
     """
   end
 end
