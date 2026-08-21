@@ -132,92 +132,92 @@
   --gh-accent-hover: #83BC70;
 }
 
-/* Flatten daisyUI's form controls: no elevation, no glow, mono labels. */
-@layer components {
-  .input,
-  .select,
-  .textarea {
-    border-color: var(--gh-border-strong);
-    background-color: var(--color-base-100);
-    font-family: var(--font-sans);
-    font-size: 0.9375rem;
-    box-shadow: none;
-    transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
-  }
+/* Flatten daisyUI's form controls. Deliberately unlayered: rules outside a
+   cascade layer win over the plugin's own, which is the only reliable way to
+   take back the focus ring and the button chrome. */
+.input,
+.select,
+.textarea {
+  border-color: var(--gh-border-strong);
+  background-color: var(--color-base-100);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  box-shadow: none;
+  transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
 
-  .input:focus,
-  .input:focus-within,
-  .select:focus,
-  .textarea:focus {
-    outline: none;
-    box-shadow: none;
-  }
+.input:focus,
+.input:focus-within,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  box-shadow: none;
+}
 
-  .input:focus-visible,
-  .input:has(:focus-visible),
-  .select:focus-visible,
-  .textarea:focus-visible {
-    outline: 1px solid var(--color-primary);
-    outline-offset: 0;
-    border-color: var(--color-primary);
-    transition: none;
-  }
+.input:focus-visible,
+.input:has(:focus-visible),
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 0;
+  border-color: var(--color-primary);
+  transition: none;
+}
 
-  .input::placeholder {
-    color: var(--gh-text-muted);
-  }
+.input::placeholder {
+  color: var(--gh-text-muted);
+}
 
-  .label {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--gh-text-muted);
-    opacity: 1;
-  }
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gh-text-muted);
+  opacity: 1;
+}
 
-  .btn {
-    --btn-shadow: none;
-    --btn-noise: none;
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    height: 2.5rem;
-    min-height: 2.5rem;
-    box-shadow: none;
-    transition:
-      background-color 120ms cubic-bezier(0.2, 0, 0, 1),
-      border-color 120ms cubic-bezier(0.2, 0, 0, 1);
-  }
+.btn {
+  --btn-shadow: none;
+  --btn-noise: none;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  box-shadow: none;
+  transition:
+    background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
 
-  .btn:hover {
-    transform: none;
-  }
+.btn:hover {
+  transform: none;
+}
 
-  .btn-primary:hover {
-    background-color: var(--gh-accent-hover);
-    border-color: var(--gh-accent-hover);
-  }
+.btn-primary:hover {
+  background-color: var(--gh-accent-hover);
+  border-color: var(--gh-accent-hover);
+}
 
-  .btn-primary:active {
-    filter: brightness(0.94);
-  }
+.btn-primary:active {
+  filter: brightness(0.94);
+}
 
-  .btn:focus-visible {
-    outline: 1px solid var(--color-primary);
-    outline-offset: 2px;
-  }
+.btn:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 2px;
+}
 
-  .btn:disabled,
-  .btn[disabled] {
-    background-color: var(--color-base-300);
-    border-color: var(--gh-border);
-    color: var(--gh-text-muted);
-    opacity: 1;
-    cursor: not-allowed;
-  }
+.btn:disabled,
+.btn[disabled] {
+  background-color: var(--color-base-300);
+  border-color: var(--gh-border);
+  color: var(--gh-text-muted);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 @media (prefers-reduced-motion: reduce) {
