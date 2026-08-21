@@ -8,7 +8,7 @@ KEY   = $(CURDIR)/priv/ssh/client_key
 SSH   = ssh -i $(KEY) -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 TMP   = /tmp/githerb-smoke
 
-.PHONY: help setup up down restart wait logs ps psql console iex check test lint types compile format deps plt repos clean smoke smoke-push smoke-clone smoke-pull
+.PHONY: help setup up down restart wait logs ps psql console iex check test lint types compile format deps plt repos clean smoke
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -85,26 +85,5 @@ repos: ## List the served repositories and the last commit of each
 clean: ## Delete the served repositories and the smoke test scratch
 	rm -rf priv/repos/* $(TMP)
 
-smoke: smoke-push smoke-clone smoke-pull ## Run the smoke tests against the running server
-	@echo "smoke ok"
-
-smoke-push: ## 1. Push creates the bare repository and writes the commit
-	@rm -rf $(TMP)/push && mkdir -p $(TMP)/push
-	@$(DC) exec -T app rm -rf priv/repos/$(REPO)
-	@cd $(TMP)/push && git init -q && echo hi > a.txt && git add a.txt \
-		&& git -c user.email=smoke@githerb -c user.name=smoke commit -qm smoke
-	@cd $(TMP)/push && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git push -q ssh://git@localhost:$(PORT)/$(REPO) main
-	@git --git-dir=priv/repos/$(REPO) log --oneline -1 --all \
-		&& echo "push ok: priv/repos/$(REPO) written"
-
-smoke-clone: ## 2. Clone brings the commit back through git-upload-pack
-	@rm -rf $(TMP)/clone
-	@GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git clone -q ssh://git@localhost:$(PORT)/$(REPO) $(TMP)/clone
-	@cat $(TMP)/clone/a.txt > /dev/null && echo "clone ok: a.txt came back"
-
-smoke-pull: ## 3. Second push and incremental pull (have/want negotiation)
-	@cd $(TMP)/push && echo bye > b.txt && git add b.txt \
-		&& git -c user.email=smoke@githerb -c user.name=smoke commit -qm second
-	@cd $(TMP)/push && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git push -q ssh://git@localhost:$(PORT)/$(REPO) main
-	@cd $(TMP)/clone && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git pull -q
-	@test -f $(TMP)/clone/b.txt && echo "pull ok: b.txt reached the clone"
+smoke: ## End to end against the running server: sign up, key, repo, push, pull
+	@bin/smoke.sh

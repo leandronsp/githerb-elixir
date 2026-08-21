@@ -3,7 +3,7 @@ FROM elixir:1.20.2-slim AS base
 
 RUN apt-get update -y && apt-get install -y --no-install-recommends \
       build-essential git curl ca-certificates openssl libncurses6 locales \
-      inotify-tools postgresql-client \
+      inotify-tools postgresql-client openssh-client \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && locale-gen

@@ -1,6 +1,6 @@
 # githerb
 
-A git server written in Elixir. The transport is SSH, served by the `:ssh`
+A git server you host yourself, written in Elixir. The transport is SSH, served by the `:ssh`
 application that ships with OTP, and the git protocol itself is not
 reimplemented: the SSH channel opens a `Port` to the git binary and becomes a
 pipe of bytes between the client and the `git-receive-pack` or `git-upload-pack`
@@ -143,37 +143,32 @@ on a volume because it takes minutes and only changes when the deps do.
 
 ## Smoke tests
 
-With the server up, `make smoke` runs the three in sequence. They cover the whole
-path, from handshake to packfile, in both directions.
+With the server up, `make smoke` walks the whole product: it signs up in a real
+browser, reads the magic link out of the local mailbox the way a person reads
+their email, registers a freshly generated SSH key, creates a repository, then
+pushes, clones and pulls with the real git binary, and finishes by proving an
+unregistered key cannot get in. It prints a report and exits non-zero if any
+step fails. It needs `agent-browser` on the PATH.
 
 ```bash
-make smoke-push    # creates the bare repository and writes the commit
-make smoke-clone   # brings the commit back through git-upload-pack
-make smoke-pull    # second push and incremental pull on the clone
-make repos         # lists what is served and the last commit of each
-make clean         # deletes the served repositories and the scratch
+make smoke   # sign up, register a key, create a repository, push, clone, pull
+make repos   # list what is served and the last commit of each
+make clean   # delete the served repositories and the scratch
 ```
 
-`smoke-pull` is not redundant with the clone. Clone is the trivial case, the
-client has nothing and receives everything. Pull exercises the `have`/`want`
-negotiation, where the server has to work out the delta against what the client
-already has.
-
-`smoke-push` deletes the test repository from inside the container, with
-`docker compose exec`, and not from the host. Deleting it from the host leaves
-the server's `File.dir?` seeing the directory for a moment, so it skips
-`git init` and `receive-pack` dies with `does not appear to be a git repository`.
+`make test` covers the same ground without a browser:
+`test/githerb/ssh/integration_test.exs` starts a daemon on an ephemeral port and
+drives it with the real git binary, including the refusals.
 
 ## State
+
+Branches and pull requests are not here yet. Push and pull on `main` are.
 
 The client's SSH `:eof` is ignored, and there is no half-close on an Erlang
 `Port`: you cannot close only git's stdin without closing the whole port. Push
 and clone do not depend on it because the protocol closes on the flush packet,
-but an `ssh githerb "git-upload-pack 'x.git'" < /dev/null` hangs.
-
-There is no per-repository authorization, any key in `authorized_keys` pushes to
-any name.
+but a bare `ssh githerb "git-upload-pack 'you/site.git'" < /dev/null` hangs.
 
 The repository queue waits forever, with no timeout. A push that arrives behind
-another one hangs until its turn, and that is what we want to see for now. A real
-server would refuse after a while.
+another one hangs until its turn, and that is what we want to see for now. A
+real server would refuse after a while.

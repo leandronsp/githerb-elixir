@@ -13,6 +13,9 @@ The local Elixir is older than the one `mix.exs` requires, so `mix test` on the
 host fails before it does anything. Never run `mix` directly. Use the Makefile:
 
 - `make up` / `make down` / `make restart` for the server
+- `make smoke` is the end-to-end proof: it drives a real browser through signup,
+  keys and repository creation, then pushes and pulls with the real git binary.
+  It needs `agent-browser` on the PATH and the stack up.
 - `make check` is the gate: format, unused deps, warnings as errors, credo,
   dialyzer, tests. Run it when a change set is done.
 - `make test` for the suite, `make smoke` for the end-to-end path
@@ -66,11 +69,30 @@ So: a silent connection drop is a crash until proven otherwise, and `handle_msg/
 must keep its catch-all clause. The channel process runs with `trap_exit` on, so
 every `Port` it opens delivers an `{:EXIT, port, :normal}` to the mailbox.
 
+## SSH identity
+
+`is_auth_key/3` runs in the connection handler process, and that process's pid
+is the `connection_ref` a channel later receives. That is the whole mechanism
+behind `Githerb.SSH.Identity`, and it was proven by experiment, not inferred.
+
+An offered key is only a candidate: a client with several keys in its agent
+offers each until the server accepts, and only then signs. `connectfun` fires
+once, in the same process, after a signature verified, and that is what promotes
+the last offer. A channel that finds no authenticated identity refuses.
+
 ## Tests
 
 TDD, and the cycle is not done at green. Break the clause the test is supposed to
 protect and confirm that exact test fails. Two clauses shipped green here that no
 test was actually covering.
+
+A LiveView test that drives a form must submit through `render_submit`, and a
+browser driving one must go through `form.requestSubmit()`. Setting `.value` and
+clicking tells LiveView nothing.
+
+`@current_scope` is a lazy assign from `on_mount`. Reading it inside a component
+slot never resolves it, which silently drops whatever depended on it. Read it in
+the LiveView's own template or pass it down as an attribute.
 
 `assert_receive` matches anywhere in the mailbox, so it never asserts order. Read
 messages one at a time with `receive` when order is the thing under test.
