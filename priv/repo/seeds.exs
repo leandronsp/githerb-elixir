@@ -31,14 +31,18 @@ user =
 
 scope = Scope.for_user(user)
 
-# Your own public key, if you have one, so a push works without another step.
-for candidate <- ["id_ed25519.pub", "id_rsa.pub", "id_ecdsa.pub"],
-    path = Path.join([System.user_home!(), ".ssh", candidate]),
-    File.exists?(path) do
-  case Accounts.add_ssh_key(scope, %{body: File.read!(path)}) do
+# A key, so a push works without another step. Defaults to the one make setup
+# generated for this project, because the home directory inside the container is
+# root's and not yours: ~/.ssh is not reachable from here.
+key_file = System.get_env("SEED_KEY_FILE", "priv/ssh/client_key.pub")
+
+if File.exists?(key_file) do
+  case Accounts.add_ssh_key(scope, %{body: File.read!(key_file)}) do
     {:ok, key} -> IO.puts("  key    #{key.algorithm} #{key.fingerprint}")
-    {:error, _changeset} -> :already_there
+    {:error, _changeset} -> IO.puts("  key    already registered")
   end
+else
+  IO.puts("  key    #{key_file} not found, add one at /settings/keys")
 end
 
 for name <- ["site", "notes"] do
@@ -53,4 +57,8 @@ IO.puts("""
   sign in at http://localhost:4000/users/log-in
     email     #{email}
     password  #{password}
+
+  push with the key above
+    GIT_SSH_COMMAND="ssh -i #{key_file |> Path.rootname()}" \\
+      git push ssh://git@localhost:2222/#{login}/site.git main
 """)
