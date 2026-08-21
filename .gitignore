@@ -27,3 +27,9 @@ app-*.tar
 /priv/ssh/
 /priv/repos/
 /priv/plts/
+
+# Assets produced by build tools.
+/priv/static/assets/
+/priv/static/cache_manifest.json
+/assets/node_modules/
+npm-debug.log

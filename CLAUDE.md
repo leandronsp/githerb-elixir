@@ -19,8 +19,12 @@ host fails before it does anything. Never run `mix` directly. Use the Makefile:
 - `make console` for a remote iex on the running node
 - `make repos` to see what is served
 
-Changing `mix.exs` or the `Dockerfile` needs `make down && make up`, not
-`make restart`: the CMD and the deps are baked at build time.
+Changing `mix.exs`, the `Dockerfile` or anything under `config/` needs
+`make down && make up`, not `make restart`: the CMD, the deps and the config are
+baked at build or boot time.
+
+Two surfaces on one node: SSH on 2222 and Phoenix on 4000. `make wait` only
+checks the SSH handshake, so check the web with `curl -sf localhost:4000`.
 
 `make restart` after editing anything in `lib/`. The container recompiles on
 boot, so a running daemon keeps serving the old module until it restarts, and the

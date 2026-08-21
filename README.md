@@ -64,11 +64,15 @@ one and it is the one that counts.
 
 ```bash
 make          # list the targets
-make up       # generate the keys if missing, build and start the server
+make up       # generate the keys if missing, build and start everything
 make logs     # follow the log
 make restart  # reload the code after editing lib/
 make down     # stop it
 ```
+
+One node serves two surfaces: git over SSH on 2222 and Phoenix on 4000. Postgres
+runs as a second container. Changing `mix.exs`, the `Dockerfile` or `config/`
+needs `make down && make up`, since `make restart` only reloads `lib/`.
 
 `make up` calls `make setup` first, which creates `priv/ssh` and `priv/repos` if
 they are not there yet. The keys and the served repositories stay out of git.
@@ -95,9 +99,10 @@ Then it is `git push githerb:my-repo.git main`.
 
 ## Events
 
-`App.Events` is publish/subscribe over a `Registry` with duplicate keys. No
-dependency: for a single node that is all pub/sub is. Subscribers receive
-`{App.Events, event}` so a `handle_info/2` can tell our messages apart.
+`App.Events` is publish/subscribe over `Phoenix.PubSub`. It was a duplicate-key
+`Registry` while the project had no dependencies, and the interface did not
+change when Phoenix brought a pub/sub of its own into the tree. Subscribers
+receive `{App.Events, event}` so a `handle_info/2` can tell our messages apart.
 
 The `:repos` topic carries the queue lifecycle and what each channel finished:
 

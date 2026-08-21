@@ -5,7 +5,8 @@ globs: ["lib/app_web/**/*.ex"]
 
 # Phoenix
 
-Not installed yet. These apply the moment it is.
+Phoenix 1.8 with LiveView, Ecto and Postgres, generated with `mix phx.new` and
+merged in by hand so the gate and the SSH side survived.
 
 - Phoenix is a delivery detail. It renders what the domain publishes and forwards
   commands back. No git, no `Port`, no protocol parsing in `lib/app_web/`.

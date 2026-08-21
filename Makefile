@@ -8,7 +8,7 @@ KEY   = $(CURDIR)/priv/ssh/client_key
 SSH   = ssh -i $(KEY) -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 TMP   = /tmp/githerb-smoke
 
-.PHONY: help setup up down restart wait logs ps console iex check test lint types compile format deps plt repos clean smoke smoke-push smoke-clone smoke-pull
+.PHONY: help setup up down restart wait logs ps psql console iex check test lint types compile format deps plt repos clean smoke smoke-push smoke-clone smoke-pull
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -24,6 +24,7 @@ setup: ## Generate the SSH keys and the priv directories (idempotent)
 up: setup ## Start the server in the background and wait for it to answer
 	$(DC) up -d --build
 	@$(MAKE) --no-print-directory wait
+	@echo "web on http://localhost:4000"
 
 down: ## Stop the server
 	$(DC) down --remove-orphans
@@ -41,6 +42,9 @@ logs: ## Follow the server log
 
 ps: ## Show the container state
 	$(DC) ps
+
+psql: ## Open a psql shell on the dev database
+	$(DC) exec db psql -U postgres app_dev
 
 console: ## Open a remote iex on the running server
 	$(DC) exec app iex --sname console --cookie githerb --remsh githerb@githerb

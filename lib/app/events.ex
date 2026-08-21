@@ -1,10 +1,10 @@
 defmodule App.Events do
   @moduledoc """
-  Publish/subscribe over a `Registry` with duplicate keys.
+  Publish/subscribe for what happens to a repository.
 
-  No dependency: for a single node this is all pub/sub is. `phoenix_pubsub`
-  earns its place when there is a second node, which is a different
-  conversation.
+  Backed by `Phoenix.PubSub`, which the web layer brings into the tree anyway.
+  Before Phoenix landed this was a duplicate-key `Registry`, which is all pub/sub
+  is on a single node; the interface stayed the same so the swap cost nothing.
 
   Subscribers receive `{App.Events, event}`, so a `handle_info/2` can tell our
   messages from everything else in its mailbox.
@@ -21,14 +21,11 @@ defmodule App.Events do
 
   @spec subscribe(topic()) :: :ok
   def subscribe(topic) do
-    {:ok, _pid} = Registry.register(App.EventRegistry, topic, [])
-    :ok
+    :ok = Phoenix.PubSub.subscribe(App.PubSub, to_string(topic))
   end
 
   @spec broadcast(topic(), event()) :: :ok
   def broadcast(topic, event) do
-    Registry.dispatch(App.EventRegistry, topic, fn subscribers ->
-      for {pid, _value} <- subscribers, do: send(pid, {__MODULE__, event})
-    end)
+    :ok = Phoenix.PubSub.broadcast(App.PubSub, to_string(topic), {__MODULE__, event})
   end
 end

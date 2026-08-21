@@ -10,8 +10,9 @@ transport is SSH; Phoenix will be the second one, not the centre.
 
 ## Modules
 
-Flat under `lib/`, all in the `App` namespace. No bounded-context directories
-until there is a second context to separate from the first.
+Under `lib/app/`, all in the `App` namespace, with the web layer in
+`lib/app_web/`. No bounded-context directories until there is a second context to
+separate from the first.
 
 - `App.GitCommand` — parses the `exec` line. Pure functions, no processes, no
   side effects. The most-tested module in the repo, and the one that decides what
@@ -20,8 +21,8 @@ until there is a second context to separate from the first.
   serialisation. It owns the token and the queue.
 - `App.SSHChannel` — one process per SSH channel. Transport only: parses nothing,
   decides nothing, owns the `Port` and moves bytes.
-- `App.Events` — publish/subscribe over a duplicate-key `Registry`. Stdlib only,
-  no dependency, single node.
+- `App.Events` — publish/subscribe over `Phoenix.PubSub`. It was a duplicate-key
+  `Registry` before Phoenix landed; the interface did not change.
 - `App.SSHDaemon` — owns the listener's lifetime.
 - `App.Application` — the tree.
 
