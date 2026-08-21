@@ -53,7 +53,7 @@ defmodule GitherbWeb.RepositoryLive.Show do
           <h2 class="font-mono text-xs font-medium uppercase tracking-[0.09em] text-[var(--gh-text-muted)]">
             Day to day
           </h2>
-          <.snippet id="daily" text="git pull\ngit push" />
+          <.snippet id="daily" text={daily()} />
           <p class="mt-3 text-[0.8125rem] text-base-content/70">
             Pushing needs your SSH key registered. <.link
               navigate={~p"/settings/keys"}
@@ -81,6 +81,14 @@ defmodule GitherbWeb.RepositoryLive.Show do
   @spec remote(String.t(), String.t()) :: String.t()
   defp remote(login, name),
     do: "ssh://git@#{Endpoint.host()}:#{Endpoint.port()}/#{login}/#{name}.git"
+
+  @spec daily() :: String.t()
+  defp daily do
+    """
+    git pull
+    git push\
+    """
+  end
 
   @spec first_push(String.t()) :: String.t()
   defp first_push(remote) do

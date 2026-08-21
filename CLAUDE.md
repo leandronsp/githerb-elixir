@@ -87,6 +87,12 @@ TDD, and the cycle is not done at green. Break the clause the test is supposed t
 protect and confirm that exact test fails. Two clauses shipped green here that no
 test was actually covering.
 
+`~H` is an uppercase sigil, so it does not process escape sequences. A `\n`
+written inside it stays two characters, and `mix format` will happily turn
+`text={"a\nb"}` into the literal attribute `text="a\nb"`, which removes the last
+chance for it to mean anything. Build multi-line snippets in a function and
+interpolate the result.
+
 A LiveView test that drives a form must submit through `render_submit`, and a
 browser driving one must go through `form.requestSubmit()`. Setting `.value` and
 clicking tells LiveView nothing.

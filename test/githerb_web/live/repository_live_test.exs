@@ -76,7 +76,9 @@ defmodule GitherbWeb.RepositoryLiveTest do
       assert html =~ "git remote add origin"
       assert html =~ "git push -u origin main"
       assert html =~ "git clone"
-      assert html =~ "git pull"
+      # ~H does not process escapes, so a literal \n in an attribute string
+      # reaches the page as two characters instead of a line break.
+      assert html =~ "git pull\ngit push"
     end
 
     test "sends you back when the repository is not yours", %{conn: conn} do
