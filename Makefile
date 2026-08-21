@@ -80,9 +80,8 @@ seed: ## Create a dev account you can sign in with, and a repository or two
 	$(RUN) app mix run priv/repo/seeds.exs
 
 repos: ## List the served repositories and the last commit of each
-	@for r in priv/repos/*.git; do \
-		[ -d "$$r" ] || continue; \
-		printf '%-40s %s\n' "$$r" "$$(git --git-dir=$$r log --oneline -1 --all 2>/dev/null)"; \
+	@find priv/repos -mindepth 2 -maxdepth 2 -name '*.git' 2>/dev/null | sort | while read -r r; do \
+		printf '%-44s %s\n' "$${r#priv/repos/}" "$$(git --git-dir=$$r log --oneline -1 --all 2>/dev/null)"; \
 	done
 
 clean: ## Delete the served repositories and the smoke test scratch
