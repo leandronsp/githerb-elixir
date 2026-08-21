@@ -1,11 +1,11 @@
 defmodule App.GitCommand do
   @moduledoc """
-  Traduz o `exec` que o cliente git manda pela sessão SSH.
+  Translates the `exec` line the git client sends over the SSH session.
 
-  São três serviços e nada mais, o que faz desta tabela uma allowlist: qualquer
-  outro token seria repassado como subcomando do git. O nome do comando pode vir
-  com traço ou com espaço, porque a doc do protocolo deixa o cliente sobrescrever
-  o "command name". O path vem sq-quoted, com aspas embutidas escapadas como
+  There are three services and nothing else, which makes this table an allowlist:
+  any other token would be forwarded as a git subcommand. The command name may
+  arrive dashed or spaced, because the protocol docs let the client override the
+  "command name". The path arrives sq-quoted, with embedded quotes escaped as
   `'\\''`.
   """
 
@@ -22,8 +22,8 @@ defmodule App.GitCommand do
           | {:error, :malformed | :unknown_service | :nested_path | :invalid_path}
 
   @doc """
-  Recebe a linha crua do `exec` e devolve o serviço, o modo de acesso e o
-  caminho do repositório sob `#{@root}`.
+  Takes the raw `exec` line and returns the service, the access mode and the
+  repository path under `#{@root}`.
   """
   @spec parse(String.t()) :: result()
   def parse(command) do
@@ -57,7 +57,7 @@ defmodule App.GitCommand do
     end
   end
 
-  # O git escapa aspa simples fechando, escapando e reabrindo: 'it'\''s.git'.
+  # Git escapes a single quote by closing, escaping and reopening: 'it'\''s.git'.
   defp dequote("'" <> rest), do: dequote(rest, "")
   defp dequote(path), do: {:ok, path}
 

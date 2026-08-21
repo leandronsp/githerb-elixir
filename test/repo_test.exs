@@ -7,28 +7,28 @@ defmodule App.RepoTest do
     {:ok, repo: "priv/repos/test-#{System.unique_integer([:positive])}.git"}
   end
 
-  test "a primeira senha sai na hora", %{repo: repo} do
+  test "the first token is handed out right away", %{repo: repo} do
     assert :ok = Repo.acquire(repo)
   end
 
-  test "a segunda espera o release da primeira", %{repo: repo} do
+  test "the second one waits for the first release", %{repo: repo} do
     :ok = Repo.acquire(repo)
     parent = self()
 
     task =
       Task.async(fn ->
         :ok = Repo.acquire(repo)
-        send(parent, :entrou)
+        send(parent, :entered)
       end)
 
-    refute_receive :entrou, 200
+    refute_receive :entered, 200
     Repo.release(repo)
-    assert_receive :entrou, 1_000
+    assert_receive :entered, 1_000
 
     Task.await(task)
   end
 
-  test "a fila respeita a ordem de chegada", %{repo: repo} do
+  test "the queue honours arrival order", %{repo: repo} do
     :ok = Repo.acquire(repo)
     parent = self()
 
@@ -37,54 +37,55 @@ defmodule App.RepoTest do
         task =
           Task.async(fn ->
             :ok = Repo.acquire(repo)
-            send(parent, {:vez, id})
+            send(parent, {:turn, id})
             Repo.release(repo)
           end)
 
-        # Sem a pausa a ordem de entrada na fila é a ordem em que o escalonador
-        # roda as tasks, e o teste passaria a medir isso em vez da fila.
+        # Without the pause, the order they enter the queue is the order the
+        # scheduler happens to run the tasks, and the test would measure that
+        # instead of the queue.
         Process.sleep(50)
         task
       end
 
     Repo.release(repo)
 
-    # assert_receive casa em qualquer posicao da caixa postal, entao nao serve
-    # para ordem. Aqui a chegada e lida uma a uma, na ordem em que chegou.
-    chegada =
+    # assert_receive matches anywhere in the mailbox, so it cannot assert order.
+    # Here each message is read one at a time, in the order it arrived.
+    arrival =
       Enum.map(1..3, fn _ ->
         receive do
-          {:vez, id} -> id
+          {:turn, id} -> id
         after
           1_000 -> :timeout
         end
       end)
 
-    assert [1, 2, 3] == chegada
+    assert [1, 2, 3] == arrival
 
     Enum.each(tasks, &Task.await/1)
   end
 
-  test "se o dono morre sem soltar, a senha volta", %{repo: repo} do
+  test "when the holder dies without releasing, the token comes back", %{repo: repo} do
     parent = self()
 
     holder =
       spawn(fn ->
         :ok = Repo.acquire(repo)
-        send(parent, :peguei)
+        send(parent, :acquired)
         Process.sleep(:infinity)
       end)
 
-    assert_receive :peguei, 1_000
-    refute_receive :nunca, 100
+    assert_receive :acquired, 1_000
+    refute_receive :never, 100
 
     Process.exit(holder, :kill)
 
     assert :ok = Repo.acquire(repo)
   end
 
-  test "repositorios diferentes nao se bloqueiam", %{repo: repo} do
+  test "different repositories do not block each other", %{repo: repo} do
     :ok = Repo.acquire(repo)
-    assert :ok = Repo.acquire(repo <> ".outro")
+    assert :ok = Repo.acquire(repo <> ".other")
   end
 end

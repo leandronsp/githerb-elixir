@@ -1,77 +1,84 @@
 # githerb
 
-Um servidor git escrito em Elixir. O transporte é SSH, servido pela app `:ssh` que
-já vem no OTP, e o protocolo git em si não é reimplementado: o canal SSH abre uma
-`Port` para o binário do git e vira um cano de bytes entre o cliente e o
-`git-receive-pack` ou `git-upload-pack` do outro lado.
+A git server written in Elixir. The transport is SSH, served by the `:ssh`
+application that ships with OTP, and the git protocol itself is not
+reimplemented: the SSH channel opens a `Port` to the git binary and becomes a
+pipe of bytes between the client and the `git-receive-pack` or `git-upload-pack`
+on the other side.
 
-## Como funciona
+## How it works
 
-Quando você roda `git push`, o cliente abre uma sessão SSH e manda um único `exec`
-com a string `git-receive-pack '/repo.git'`. Para `clone` e `pull` a string é
-`git-upload-pack '/repo.git'`. Depois disso o canal só transporta bytes.
+When you run `git push`, the client opens an SSH session and sends a single
+`exec` with the string `git-receive-pack '/repo.git'`. For `clone` and `pull` the
+string is `git-upload-pack '/repo.git'`. After that the channel only carries
+bytes.
 
-`App.SSHChannel` implementa o behaviour `:ssh_server_channel`, que por baixo é um
-`gen_server` do próprio OTP. A divisão de mensagens é essa:
+`App.SSHChannel` implements the `:ssh_server_channel` behaviour, which underneath
+is a `gen_server` from OTP itself. Messages split like this:
 
-- `handle_ssh_msg/2` recebe o que vem do protocolo SSH, ou seja o `:exec` e os
-  `:data` do cliente.
-- `handle_msg/2` recebe o resto da caixa postal do processo, incluindo os
-  `{port, {:data, _}}` e o `{port, {:exit_status, _}}` do git.
+- `handle_ssh_msg/2` receives what comes from the SSH protocol, meaning the
+  `:exec` and the client's `:data`.
+- `handle_msg/2` receives the rest of the process mailbox, including git's
+  `{port, {:data, _}}` and `{port, {:exit_status, _}}`.
 
-A cláusula catch-all de `handle_msg/2` não é decorativa. O processo do canal roda
-com `trap_exit` ligado, então a `Port` do `git init` entrega um `{:EXIT, port,
-:normal}` na caixa postal. Sem ela o OTP trata o `function_clause` fechando a
-conexão em silêncio, e o cliente só vê `could not read from remote`.
+The catch-all clause of `handle_msg/2` is not decorative. The channel process
+runs with `trap_exit` on, so the `Port` from `git init` delivers an
+`{:EXIT, port, :normal}` to the mailbox. Without that clause OTP handles the
+`function_clause` by closing the connection silently, and the client only sees
+`could not read from remote`.
 
-`App.GitCommand` traduz a linha do `exec` e é a única coisa que decide o que roda.
-São três serviços e nada mais, `git-upload-pack`, `git-receive-pack` e
-`git-upload-archive`, o que faz da tabela dele uma allowlist. Antes dela qualquer
-token virava subcomando do git, e `ssh githerb "gc 'x.git'"` chegava no `git gc`.
-O parse cobre as formas que a doc do protocolo permite: nome de comando com traço
-ou com espaço, path absoluto, relativo, com til, e sq-quoted com aspa embutida
-escapada como `'\''`. `test/git_command_test.exs` fixa todas.
+`App.GitCommand` translates the `exec` line and is the only thing that decides
+what runs. Three services and nothing else, `git-upload-pack`,
+`git-receive-pack` and `git-upload-archive`, which makes its table an allowlist.
+Before it, any token became a git subcommand, and `ssh githerb "gc 'x.git'"`
+reached `git gc`. The parser covers the forms the protocol docs allow: command
+name dashed or spaced, path absolute, relative, with a tilde, and sq-quoted with
+an embedded quote escaped as `'\''`. `test/git_command_test.exs` pins all of
+them.
 
-`App.Repo` é um processo por repositório, criado sob demanda e registrado num
-`Registry`. Ele não executa git, dá senha. Quem executa é o canal, que já é dono
-da `Port` e não pode delegar isso sem fazer cada byte do packfile saltar um
-processo a mais. Só `receive-pack` pede senha: `upload-pack` é leitura, e o git
-aceita clone concorrente com push sem problema, então pedir senha nos dois criaria
-um gargalo que o git não tem.
+`App.Repo` is one process per repository, started on demand and registered in a
+`Registry`. It does not run git, it hands out a token. The channel is the one
+that runs it, because it already owns the `Port` and cannot delegate that without
+making every byte of the packfile hop through one more process. Only
+`receive-pack` asks for a token: `upload-pack` is a read, and git accepts a clone
+concurrent with a push without trouble, so asking for a token on both would
+create a bottleneck git does not have.
 
-A senha é monitorada. Um canal que morre no meio do push libera o repositório
-sozinho, senão o `release` nunca chegaria e a fila travava para sempre.
+The token is monitored. A channel that dies mid-push frees the repository by
+itself, otherwise `release` would never arrive and the queue would stall forever.
 
-`App.SSHDaemon` é um GenServer que segura o ref do daemon e o derruba no shutdown,
-já que `:ssh.daemon/2` sobe o listener dentro da árvore da própria app `:ssh`.
-`App.Application` põe ele sob supervisão, então o servidor sobe junto com a app.
+`App.SSHDaemon` is a GenServer that holds the daemon ref and stops it on
+shutdown, since `:ssh.daemon/2` starts the listener inside the `:ssh`
+application's own tree. `App.Application` puts it under supervision, so the
+server comes up with the app.
 
-O repositório é criado sob demanda no primeiro push, em `priv/repos/`. Isso é uma
-decisão nossa, não comportamento do git. O GitHub recusa push para repositório
-inexistente porque lá o repositório é um registro com dono e visibilidade antes de
-ser um diretório.
+The repository is created on demand on the first push, under `priv/repos/`. That
+is our decision, not git behaviour. GitHub refuses a push to a repository that
+does not exist, because there a repository is a record with an owner and a
+visibility before it is a directory.
 
-## Rodando
+## Running
 
-Tudo passa por docker. O Elixir do container é mais novo que o local e é ele que
-vale.
+Everything goes through docker. The container's Elixir is newer than the local
+one and it is the one that counts.
 
 ```bash
-make          # lista os targets
-make up       # gera as chaves se faltarem, builda e sobe o servidor
-make logs     # segue o log
-make restart  # recarrega o codigo depois de editar lib/
-make down     # derruba
+make          # list the targets
+make up       # generate the keys if missing, build and start the server
+make logs     # follow the log
+make restart  # reload the code after editing lib/
+make down     # stop it
 ```
 
-`make up` chama `make setup` antes, que cria `priv/ssh` e `priv/repos` se ainda não
-existirem. As chaves e os repositórios servidos ficam fora do git.
+`make up` calls `make setup` first, which creates `priv/ssh` and `priv/repos` if
+they are not there yet. The keys and the served repositories stay out of git.
 
-O `ssh_host_ed25519_key` é a identidade do servidor. O `client_key` é a sua, e o
-`authorized_keys` é o que autoriza ela a entrar. A app `:ssh` lê os dois
-diretórios pelas opções `system_dir` e `user_dir`.
+`ssh_host_ed25519_key` is the server's identity. `client_key` is yours, and
+`authorized_keys` is what lets it in. The `:ssh` application reads both
+directories through the `system_dir` and `user_dir` options.
 
-Para não repetir `GIT_SSH_COMMAND` em todo comando, um bloco no `~/.ssh/config`:
+To avoid repeating `GIT_SSH_COMMAND` on every command, a block in
+`~/.ssh/config`:
 
 ```
 Host githerb
@@ -84,53 +91,55 @@ Host githerb
   UserKnownHostsFile /dev/null
 ```
 
-Daí é `git push githerb:meu-repo.git main`.
+Then it is `git push githerb:my-repo.git main`.
 
 ## Console
 
-`make console` abre um `iex` remoto no nó que está servindo, sem subir um segundo
-BEAM. O container tem hostname fixo, então o nó é sempre `githerb@githerb`.
+`make console` opens a remote `iex` on the node that is serving, without starting
+a second BEAM. The container has a fixed hostname, so the node is always
+`githerb@githerb`.
 
-Para trabalhar interativamente em vez de detached, `make iex` sobe um `iex -S mix`
-com a porta publicada. Os dois disputam a 2222, então use um ou outro.
+To work interactively instead of detached, `make iex` starts an `iex -S mix` with
+the port published. The two compete for 2222, so use one or the other.
 
-## Testes
+## Tests
 
-`make test` roda a suite do parse, que é onde mora a tradução do `exec`. Ela não
-precisa de servidor no ar.
+`make test` runs the suite, which is where the `exec` translation and the queue
+semantics live. It does not need a running server.
 
 ## Smoke tests
 
-Com o servidor no ar, `make smoke` roda os três em sequência. Eles cobrem o caminho
-inteiro, do handshake ao packfile, nos dois sentidos.
+With the server up, `make smoke` runs the three in sequence. They cover the whole
+path, from handshake to packfile, in both directions.
 
 ```bash
-make smoke-push    # cria o repositorio bare e grava o commit
-make smoke-clone   # traz o commit de volta pelo git-upload-pack
-make smoke-pull    # segundo push e pull incremental no clone
-make repos         # lista o que esta servido e o ultimo commit de cada
-make clean         # apaga os repositorios servidos e o scratch
+make smoke-push    # creates the bare repository and writes the commit
+make smoke-clone   # brings the commit back through git-upload-pack
+make smoke-pull    # second push and incremental pull on the clone
+make repos         # lists what is served and the last commit of each
+make clean         # deletes the served repositories and the scratch
 ```
 
-O `smoke-pull` não é redundante com o clone. Clone é o caso trivial, o cliente não
-tem nada e recebe tudo. Pull exerce a negociação `have`/`want`, onde o servidor
-precisa calcular o delta contra o que o cliente já tem.
+`smoke-pull` is not redundant with the clone. Clone is the trivial case, the
+client has nothing and receives everything. Pull exercises the `have`/`want`
+negotiation, where the server has to work out the delta against what the client
+already has.
 
-O `smoke-push` apaga o repositório de teste por dentro do container, com
-`docker compose exec`, e não pelo host. Apagando pelo host o `File.dir?` do
-servidor ainda enxerga o diretório por um instante, pula o `git init` e o
-`receive-pack` morre com `does not appear to be a git repository`.
+`smoke-push` deletes the test repository from inside the container, with
+`docker compose exec`, and not from the host. Deleting it from the host leaves
+the server's `File.dir?` seeing the directory for a moment, so it skips
+`git init` and `receive-pack` dies with `does not appear to be a git repository`.
 
-## Estado
+## State
 
-O `:eof` que o cliente manda pelo SSH é ignorado, e não existe meia-abertura em
-`Port` do Erlang: não dá para fechar só o stdin do git sem fechar a porta inteira.
-Push e clone não dependem disso porque o protocolo fecha no flush packet, mas um
-`ssh githerb "git-upload-pack 'x.git'" < /dev/null` pendura.
+The client's SSH `:eof` is ignored, and there is no half-close on an Erlang
+`Port`: you cannot close only git's stdin without closing the whole port. Push
+and clone do not depend on it because the protocol closes on the flush packet,
+but an `ssh githerb "git-upload-pack 'x.git'" < /dev/null` hangs.
 
-Não há autorização por repositório, qualquer chave em `authorized_keys` empurra
-para qualquer nome.
+There is no per-repository authorization, any key in `authorized_keys` pushes to
+any name.
 
-A fila do repositório espera para sempre, sem timeout. Um push que chegue atrás
-de outro fica pendurado até a vez dele, e é isso que a gente quer ver por
-enquanto. Um servidor de verdade recusaria depois de um tempo.
+The repository queue waits forever, with no timeout. A push that arrives behind
+another one hangs until its turn, and that is what we want to see for now. A real
+server would refuse after a while.

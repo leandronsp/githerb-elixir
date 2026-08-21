@@ -10,82 +10,82 @@ TMP   = /tmp/githerb-smoke
 
 .PHONY: help setup up down restart wait logs ps console iex test compile format repos clean smoke smoke-push smoke-clone smoke-pull
 
-help: ## Lista os targets
+help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
-setup: ## Gera as chaves SSH e os diretorios em priv (idempotente)
+setup: ## Generate the SSH keys and the priv directories (idempotent)
 	@mkdir -p priv/ssh priv/repos
 	@test -f priv/ssh/ssh_host_ed25519_key || ssh-keygen -q -t ed25519 -f priv/ssh/ssh_host_ed25519_key -N '' -C githerb-host
 	@test -f priv/ssh/client_key || ssh-keygen -q -t ed25519 -f priv/ssh/client_key -N '' -C githerb-client
 	@cp priv/ssh/client_key.pub priv/ssh/authorized_keys
 	@chmod 600 priv/ssh/client_key
-	@echo "priv/ssh pronto"
+	@echo "priv/ssh ready"
 
-up: setup ## Sobe o servidor em background e espera ele responder
+up: setup ## Start the server in the background and wait for it to answer
 	$(DC) up -d --build
 	@$(MAKE) --no-print-directory wait
 
-down: ## Derruba o servidor
+down: ## Stop the server
 	$(DC) down --remove-orphans
 
-restart: ## Reinicia o servidor para recarregar o codigo
+restart: ## Restart the server to reload the code
 	$(DC) restart app
 	@$(MAKE) --no-print-directory wait
 
-wait: ## Espera o daemon responder o handshake SSH
+wait: ## Wait until the daemon answers the SSH handshake
 	@until ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p $(PORT) probe@localhost true 2>&1 | grep -q 'Permission denied'; do sleep 1; done
-	@echo "daemon respondendo na $(PORT)"
+	@echo "daemon answering on $(PORT)"
 
-logs: ## Segue o log do servidor
+logs: ## Follow the server log
 	$(DC) logs -f app
 
-ps: ## Mostra o estado do container
+ps: ## Show the container state
 	$(DC) ps
 
-console: ## Abre um iex remoto no servidor que esta rodando
+console: ## Open a remote iex on the running server
 	$(DC) exec app iex --sname console --cookie githerb --remsh githerb@githerb
 
-iex: ## Abre um iex local com a porta publicada (alternativa ao up, nao os dois)
+iex: ## Open a local iex with the port published (an alternative to up, not both)
 	$(RUN) --service-ports app iex -S mix
 
-test: ## Roda a suite
+test: ## Run the suite
 	$(RUN) app mix test
 
-compile: ## Compila
+compile: ## Compile
 	$(RUN) app mix compile
 
-format: ## Formata o codigo
+format: ## Format the code
 	$(RUN) app mix format
 
-repos: ## Lista os repositorios servidos e o ultimo commit de cada
+repos: ## List the served repositories and the last commit of each
 	@for r in priv/repos/*.git; do \
 		[ -d "$$r" ] || continue; \
 		printf '%-40s %s\n' "$$r" "$$(git --git-dir=$$r log --oneline -1 --all 2>/dev/null)"; \
 	done
 
-clean: ## Apaga os repositorios servidos e o scratch dos smoke tests
+clean: ## Delete the served repositories and the smoke test scratch
 	rm -rf priv/repos/* $(TMP)
 
-smoke: smoke-push smoke-clone smoke-pull ## Roda os smoke tests contra o servidor no ar
+smoke: smoke-push smoke-clone smoke-pull ## Run the smoke tests against the running server
 	@echo "smoke ok"
 
-smoke-push: ## 1. Push cria o repositorio bare e grava o commit
+smoke-push: ## 1. Push creates the bare repository and writes the commit
 	@rm -rf $(TMP)/push && mkdir -p $(TMP)/push
 	@$(DC) exec -T app rm -rf priv/repos/$(REPO)
-	@cd $(TMP)/push && git init -q && echo oi > a.txt && git add a.txt \
+	@cd $(TMP)/push && git init -q && echo hi > a.txt && git add a.txt \
 		&& git -c user.email=smoke@githerb -c user.name=smoke commit -qm smoke
 	@cd $(TMP)/push && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git push -q ssh://git@localhost:$(PORT)/$(REPO) main
 	@git --git-dir=priv/repos/$(REPO) log --oneline -1 --all \
-		&& echo "push ok: priv/repos/$(REPO) gravado"
+		&& echo "push ok: priv/repos/$(REPO) written"
 
-smoke-clone: ## 2. Clone traz o commit de volta pelo git-upload-pack
+smoke-clone: ## 2. Clone brings the commit back through git-upload-pack
 	@rm -rf $(TMP)/clone
 	@GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git clone -q ssh://git@localhost:$(PORT)/$(REPO) $(TMP)/clone
-	@cat $(TMP)/clone/a.txt > /dev/null && echo "clone ok: a.txt voltou"
+	@cat $(TMP)/clone/a.txt > /dev/null && echo "clone ok: a.txt came back"
 
-smoke-pull: ## 3. Segundo push e pull incremental (negociacao have/want)
-	@cd $(TMP)/push && echo tchau > b.txt && git add b.txt \
-		&& git -c user.email=smoke@githerb -c user.name=smoke commit -qm segundo
+smoke-pull: ## 3. Second push and incremental pull (have/want negotiation)
+	@cd $(TMP)/push && echo bye > b.txt && git add b.txt \
+		&& git -c user.email=smoke@githerb -c user.name=smoke commit -qm second
 	@cd $(TMP)/push && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git push -q ssh://git@localhost:$(PORT)/$(REPO) main
 	@cd $(TMP)/clone && GIT_SSH_COMMAND="$(SSH) -p $(PORT)" git pull -q
-	@test -f $(TMP)/clone/b.txt && echo "pull ok: b.txt chegou no clone"
+	@test -f $(TMP)/clone/b.txt && echo "pull ok: b.txt reached the clone"

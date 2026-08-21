@@ -1,21 +1,22 @@
 defmodule App.Repo do
   @moduledoc """
-  Um processo por repositório, criado sob demanda.
+  One process per repository, started on demand.
 
-  Ele não executa git, dá senha. Quem executa é o canal SSH, que já é dono da
-  `Port` e não pode delegar isso sem fazer cada byte do packfile saltar um
-  processo a mais. Então dois pushes no mesmo repositório viram fila aqui, em vez
-  de disputa no lockfile do git.
+  It does not run git, it hands out a token. The SSH channel is the one that
+  runs it, because the channel already owns the `Port` and cannot delegate that
+  without making every byte of the packfile hop through one more process. So two
+  pushes to the same repository queue up here instead of racing on git's
+  lockfile.
 
-  A senha é monitorada: um canal que morre no meio do push libera o repositório,
-  senão o `release` nunca chegaria e a fila travava para sempre.
+  The token is monitored: a channel that dies mid-push frees the repository,
+  otherwise `release` would never arrive and the queue would stall forever.
   """
 
   use GenServer, restart: :temporary
 
   def start_link(name), do: GenServer.start_link(__MODULE__, name, name: via(name))
 
-  @doc "Bloqueia até o repositório estar livre. Sem timeout, por decisão."
+  @doc "Blocks until the repository is free. No timeout, by decision."
   def acquire(name) do
     DynamicSupervisor.start_child(App.RepoSupervisor, {__MODULE__, name})
     GenServer.call(via(name), :acquire, :infinity)
