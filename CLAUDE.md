@@ -1,0 +1,77 @@
+# githerb
+
+Iron rules. Everything here was paid for with a broken run.
+
+## Language
+
+English in the repository. Code, comments, moduledocs, test names, make targets,
+README, commit messages. Portuguese belongs in the chat, nowhere else.
+
+## Everything runs in docker
+
+The local Elixir is older than the one `mix.exs` requires, so `mix test` on the
+host fails before it does anything. Never run `mix` directly. Use the Makefile:
+
+- `make up` / `make down` / `make restart` for the server
+- `make test` for the suite, `make smoke` for the end-to-end path
+- `make console` for a remote iex on the running node
+- `make repos` to see what is served
+
+`make restart` after editing anything in `lib/`. The container recompiles on
+boot, so a running daemon keeps serving the old module until it restarts, and the
+symptom on the client is `bad line length character`.
+
+Never wait on the daemon with `nc -z localhost 2222`. Docker's port proxy accepts
+the connection before anything is listening inside, so it reports success while
+the app is still compiling. `make up` and `make restart` already wait on the real
+SSH handshake.
+
+## Never touch priv/repos from the host while the server is up
+
+Delete served repositories through the container, `docker compose exec -T app rm
+-rf priv/repos/<name>`. Deleting from the host leaves the server's `File.dir?`
+seeing the directory for a moment, so it skips `git init` and `receive-pack` dies
+with `does not appear to be a git repository`.
+
+`priv/ssh` and `priv/repos` are local state and never get committed. `make setup`
+recreates the keys.
+
+## OTP swallows crashes in the SSH channel
+
+`ssh_client_channel` wraps every callback. A raise inside `handle_ssh_msg/2` is
+caught by `catch error:_ -> do_the_close`, and a `function_clause` on an
+`{:EXIT, _, _}` message inside `handle_msg/2` is caught the same way. Both close
+the connection with no log and no stacktrace. The client sees `could not read
+from remote repository` and the server says nothing.
+
+So: a silent connection drop is a crash until proven otherwise, and `handle_msg/2`
+must keep its catch-all clause. The channel process runs with `trap_exit` on, so
+every `Port` it opens delivers an `{:EXIT, port, :normal}` to the mailbox.
+
+## Tests
+
+TDD, and the cycle is not done at green. Break the clause the test is supposed to
+protect and confirm that exact test fails. Two clauses shipped green here that no
+test was actually covering.
+
+`assert_receive` matches anywhere in the mailbox, so it never asserts order. Read
+messages one at a time with `receive` when order is the thing under test.
+
+`App.GitCommand`'s service table is a security boundary, not styling. Anything
+not in it would be forwarded as a git subcommand. Adding a service means adding a
+test.
+
+## Locking
+
+Only `receive-pack` takes the repository token. `upload-pack` is a read and git
+allows a clone concurrent with a push, so gating both would invent a bottleneck
+git does not have.
+
+The token is monitored on purpose. `release` lives in the channel's
+`:exit_status` clause, and a channel that dies mid-push never reaches it.
+
+## Commits
+
+Conventional prefix, present imperative, lowercase after the prefix, no emoji.
+The message explains why, not who wrote it. Never mention AI, agents or Claude.
+Stage files explicitly. One logical change per commit.
