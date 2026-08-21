@@ -70,6 +70,15 @@ git does not have.
 The token is monitored on purpose. `release` lives in the channel's
 `:exit_status` clause, and a channel that dies mid-push never reaches it.
 
+## Rules files
+
+Mandatory reading before writing code, all under `.claude/rules/`:
+
+- `elixir.md` — control flow, OTP, typespecs, tests, anti-patterns
+- `typing.md` — the shapes we hand the compiler, and why the gate is not wired yet
+- `architecture.md` — what each module is allowed to know and decide
+- `phoenix.md` — the web layer's boundary, for when it lands
+
 ## Commits
 
 Conventional prefix, present imperative, lowercase after the prefix, no emoji.
