@@ -74,6 +74,11 @@ One node serves two surfaces: git over SSH on 2222 and Phoenix on 4000. Postgres
 runs as a second container. Changing `mix.exs`, the `Dockerfile` or `config/`
 needs `make down && make up`, since `make restart` only reloads `lib/`.
 
+`make seed` creates an account you can sign in with right away, registers your
+own `~/.ssh/*.pub` against it if you have one, and gives it a couple of
+repositories. It saves starting every look at this thing with a signup and a
+trip to the mailbox. Override with `SEED_LOGIN`, `SEED_EMAIL`, `SEED_PASSWORD`.
+
 `make up` calls `make setup` first, which creates `priv/ssh` and `priv/repos` if
 they are not there yet. The keys and the served repositories stay out of git.
 

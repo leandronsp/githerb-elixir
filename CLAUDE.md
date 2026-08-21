@@ -16,6 +16,7 @@ host fails before it does anything. Never run `mix` directly. Use the Makefile:
 - `make smoke` is the end-to-end proof: it drives a real browser through signup,
   keys and repository creation, then pushes and pulls with the real git binary.
   It needs `agent-browser` on the PATH and the stack up.
+- `make seed` creates a signed-in-ready account and a repository or two.
 - `make check` is the gate: format, unused deps, warnings as errors, credo,
   dialyzer, tests. Run it when a change set is done.
 - `make test` for the suite, `make smoke` for the end-to-end path

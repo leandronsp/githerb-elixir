@@ -8,7 +8,7 @@ KEY   = $(CURDIR)/priv/ssh/client_key
 SSH   = ssh -i $(KEY) -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 TMP   = /tmp/githerb-smoke
 
-.PHONY: help setup up down restart wait logs ps psql console iex check test lint types compile format deps plt repos clean smoke
+.PHONY: help setup up down restart wait logs ps psql console iex check test lint types compile format deps plt seed repos clean smoke
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -75,6 +75,9 @@ deps: ## Fetch dependencies
 
 plt: ## Build the Dialyzer PLT (slow, cached on a volume)
 	$(RUN) app mix dialyzer --plt
+
+seed: ## Create a dev account you can sign in with, and a repository or two
+	$(RUN) app mix run priv/repo/seeds.exs
 
 repos: ## List the served repositories and the last commit of each
 	@for r in priv/repos/*.git; do \
