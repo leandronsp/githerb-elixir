@@ -12,6 +12,8 @@ defmodule Githerb.Accounts.UserToken do
   @change_email_validity_in_days 7
   @session_validity_in_days 14
 
+  @type t :: %__MODULE__{}
+
   schema "users_tokens" do
     field :token, :binary
     field :context, :string

@@ -6,6 +6,8 @@ defmodule Githerb.Accounts do
   import Ecto.Query, warn: false
   alias Githerb.Repo
 
+  alias Githerb.Accounts.Scope
+  alias Githerb.Accounts.SSHKey
   alias Githerb.Accounts.User
   alias Githerb.Accounts.UserNotifier
   alias Githerb.Accounts.UserToken
@@ -295,5 +297,48 @@ defmodule Githerb.Accounts do
         {:ok, {user, tokens_to_expire}}
       end
     end)
+  end
+
+  ## SSH keys
+
+  @doc "Every key registered by the scope's user, oldest first."
+  @spec list_ssh_keys(Scope.t()) :: [SSHKey.t()]
+  def list_ssh_keys(%Scope{user: user}) do
+    SSHKey
+    |> where(user_id: ^user.id)
+    |> order_by(asc: :inserted_at)
+    |> Repo.all()
+  end
+
+  @doc "Registers a public key for the scope's user."
+  @spec add_ssh_key(Scope.t(), map()) :: {:ok, SSHKey.t()} | {:error, Ecto.Changeset.t()}
+  def add_ssh_key(%Scope{user: user}, attrs) do
+    %SSHKey{user_id: user.id}
+    |> SSHKey.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  @doc "Removes a key, but only one the scope's user owns."
+  @spec delete_ssh_key(Scope.t(), integer()) :: {:ok, SSHKey.t()} | {:error, :not_found}
+  def delete_ssh_key(%Scope{user: user}, id) do
+    case Repo.get_by(SSHKey, id: id, user_id: user.id) do
+      nil -> {:error, :not_found}
+      key -> Repo.delete(key)
+    end
+  end
+
+  @doc """
+  The user a fingerprint belongs to, or nil.
+
+  Takes no scope: this is how the SSH daemon works out who is connecting, which
+  is the moment before there is a scope at all.
+  """
+  @spec get_user_by_ssh_fingerprint(String.t()) :: User.t() | nil
+  def get_user_by_ssh_fingerprint(fingerprint) when is_binary(fingerprint) do
+    Repo.one(from key in SSHKey, where: key.fingerprint == ^fingerprint, select: key.user_id)
+    |> case do
+      nil -> nil
+      user_id -> Repo.get(User, user_id)
+    end
   end
 end

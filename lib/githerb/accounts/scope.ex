@@ -18,6 +18,8 @@ defmodule Githerb.Accounts.Scope do
 
   alias Githerb.Accounts.User
 
+  @type t :: %__MODULE__{}
+
   defstruct user: nil
 
   @doc """
